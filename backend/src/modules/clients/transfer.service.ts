@@ -1,4 +1,5 @@
 // backend/src/modules/clients/transfer.service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { Prisma } from "@prisma/client";
 import ExcelJS from "exceljs";
 import { prisma } from "../../shared/prisma.js";
@@ -644,10 +645,10 @@ export const importClientsFromFile = async (
 
   const dataRows = parsed.rows.filter((row) => row.cells.some((cell) => cell.trim() !== ""));
   if (dataRows.length === 0) {
-    throw new Error("El archivo no contiene filas de clientes.");
+    throw new BusinessError("El archivo no contiene filas de clientes.");
   }
   if (dataRows.length > MAX_IMPORT_ROWS) {
-    throw new Error(`El archivo supera el máximo de ${MAX_IMPORT_ROWS} filas por importación.`);
+    throw new BusinessError(`El archivo supera el máximo de ${MAX_IMPORT_ROWS} filas por importación.`);
   }
 
   const routes = await prisma.route.findMany({

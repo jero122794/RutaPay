@@ -1,4 +1,5 @@
 // backend/src/modules/businesses/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { RoleName } from "@prisma/client";
 import type { FastifyError } from "fastify";
 import bcrypt from "bcryptjs";
@@ -148,7 +149,7 @@ export const getBusinessById = async (id: string): Promise<BusinessDetailView> =
   });
 
   if (!business) {
-    throw new Error("Business not found.");
+    throw new BusinessError("Business not found.");
   }
 
   const users = await prisma.user.findMany({
@@ -214,7 +215,7 @@ export const createBusiness = async (input: CreateBusinessInput): Promise<Busine
 export const updateBusiness = async (id: string, input: UpdateBusinessInput): Promise<BusinessView> => {
   const exists = await prisma.business.findUnique({ where: { id } });
   if (!exists) {
-    throw new Error("Business not found.");
+    throw new BusinessError("Business not found.");
   }
   const updated = await prisma.business.update({
     where: { id },
@@ -241,7 +242,7 @@ export const setBusinessLicense = async (id: string, input: SetBusinessLicenseIn
     select: { id: true, licenseEndsAt: true }
   });
   if (!exists) {
-    throw new Error("Business not found.");
+    throw new BusinessError("Business not found.");
   }
 
   const now = new Date();
@@ -255,7 +256,7 @@ export const setBusinessLicense = async (id: string, input: SetBusinessLicenseIn
         : null;
 
   if (!nextEndsAt) {
-    throw new Error("Invalid license duration.");
+    throw new BusinessError("Invalid license duration.");
   }
 
   const updated = await prisma.business.update({
@@ -310,7 +311,7 @@ export const createFirstBusinessAdmin = async (
 
   const adminRole = await prisma.role.findUnique({ where: { name: "ADMIN" } });
   if (!adminRole) {
-    throw new Error("ADMIN role not found. Run seed first.");
+    throw new BusinessError("ADMIN role not found. Run seed first.");
   }
 
   const passwordHash = await bcrypt.hash(input.password, 12);
@@ -341,7 +342,7 @@ export const assignBusinessMember = async (
 ): Promise<BusinessMemberView> => {
   const business = await prisma.business.findUnique({ where: { id: businessId } });
   if (!business) {
-    throw new Error("Business not found.");
+    throw new BusinessError("Business not found.");
   }
 
   const user = await prisma.user.findUnique({
@@ -350,12 +351,12 @@ export const assignBusinessMember = async (
   });
 
   if (!user) {
-    throw new Error("User not found.");
+    throw new BusinessError("User not found.");
   }
 
   const hasSuperAdmin = user.roles.some((r) => r.role.name === "SUPER_ADMIN");
   if (hasSuperAdmin) {
-    throw new Error("Cannot assign a SUPER_ADMIN user to a business.");
+    throw new BusinessError("Cannot assign a SUPER_ADMIN user to a business.");
   }
 
   const roleRow = await prisma.role.findUniqueOrThrow({
@@ -519,16 +520,16 @@ export const removeBusinessMember = async (businessId: string, userId: string): 
   });
 
   if (!user) {
-    throw new Error("User not found.");
+    throw new BusinessError("User not found.");
   }
 
   if (user.businessId !== businessId) {
-    throw new Error("User is not a member of this business.");
+    throw new BusinessError("User is not a member of this business.");
   }
 
   const hasSuperAdmin = user.roles.some((r) => r.role.name === "SUPER_ADMIN");
   if (hasSuperAdmin) {
-    throw new Error("Cannot remove SUPER_ADMIN from business scope this way.");
+    throw new BusinessError("Cannot remove SUPER_ADMIN from business scope this way.");
   }
 
   const clientRole = await prisma.role.findUniqueOrThrow({ where: { name: "CLIENT" } });

@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useAuthStore } from "../store/authStore";
 import AppLoader from "../components/ui/AppLoader";
+import { ConfirmProvider } from "../components/ui/ConfirmDialog";
+import { ToastProvider } from "../components/ui/Toast";
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -52,7 +54,9 @@ const Providers = ({ children }: ProvidersProps): JSX.Element => {
     <QueryClientProvider client={queryClient}>
       <AuthHydrationBridge />
       <AppLoader visible={loaderVisible} />
-      {children}
+      <ToastProvider>
+        <ConfirmProvider>{children}</ConfirmProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
 };

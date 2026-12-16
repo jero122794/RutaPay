@@ -12,6 +12,7 @@ import { DEFAULT_PAGE_SIZE, type PageSize } from "../../../lib/page-size";
 import api from "../../../lib/api";
 import { getEffectiveRoles, pickPrimaryRole } from "../../../lib/effective-roles";
 import { useAuthStore, type UserRole } from "../../../store/authStore";
+import { useConfirm } from "../../../components/ui/ConfirmDialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface ListResponse<T> {
@@ -107,6 +108,7 @@ const assignRolesSchemaAdmin = z.object({
 type AssignRolesValues = z.infer<typeof assignRolesSchemaSuper>;
 
 const UsersPage = (): JSX.Element => {
+  const confirm = useConfirm();
   const user = useAuthStore((state) => state.user);
   const hasAuthHydrated = useAuthStore((state) => state.hasAuthHydrated);
   const role: UserRole = pickPrimaryRole(getEffectiveRoles(user));
@@ -365,9 +367,14 @@ const UsersPage = (): JSX.Element => {
                                     className="text-xs font-bold uppercase tracking-wider text-error-dim transition-colors hover:text-error disabled:opacity-50"
                                     onClick={async (e) => {
                                       e.stopPropagation();
-                                      const confirmed = window.confirm("¿Seguro que deseas eliminar este usuario?");
-                                      if (!confirmed) return;
-                                      await deleteUserMutation.mutateAsync(u.id);
+                                      const result = await confirm({
+                                        title: `¿Eliminar a ${u.name}?`,
+                                        description: "El usuario perderá el acceso. Esta acción no se puede deshacer.",
+                                        confirmLabel: "Eliminar usuario",
+                                        tone: "danger"
+                                      });
+                                      if (!result.confirmed) return;
+                                      await deleteUserMutation.mutateAsync(u.id).catch(() => {});
                                     }}
                                   >
                                     Eliminar
@@ -517,9 +524,14 @@ const UsersPage = (): JSX.Element => {
                             type="button"
                             disabled={!canDeleteUsers || deleteUserMutation.isPending}
                             onClick={async () => {
-                              const confirmed = window.confirm("¿Seguro que deseas eliminar este usuario?");
-                              if (!confirmed) return;
-                              await deleteUserMutation.mutateAsync(selectedUserId);
+                              const result = await confirm({
+                                title: "¿Eliminar este usuario?",
+                                description: "El usuario perderá el acceso. Esta acción no se puede deshacer.",
+                                confirmLabel: "Eliminar usuario",
+                                tone: "danger"
+                              });
+                              if (!result.confirmed) return;
+                              await deleteUserMutation.mutateAsync(selectedUserId).catch(() => {});
                             }}
                             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-xs font-bold uppercase tracking-widest text-error-dim transition-all hover:bg-error-container/10 disabled:opacity-50"
                           >

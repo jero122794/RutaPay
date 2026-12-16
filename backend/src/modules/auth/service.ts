@@ -1,4 +1,5 @@
 // backend/src/modules/auth/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { AppModule, RoleName, User } from "@prisma/client";
 import type { FastifyError } from "fastify";
 import bcrypt from "bcryptjs";
@@ -119,12 +120,12 @@ export const register = async (input: RegisterInput): Promise<AuthResponse> => {
 
   const existingByEmail = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existingByEmail) {
-    throw new Error("Email already exists.");
+    throw new BusinessError("Email already exists.");
   }
 
   const existingDocument = await prisma.user.findFirst({ where: { documentId: input.documentId } });
   if (existingDocument) {
-    throw new Error("Document already exists.");
+    throw new BusinessError("Document already exists.");
   }
 
   const passwordHash = await bcrypt.hash(input.password, 12);

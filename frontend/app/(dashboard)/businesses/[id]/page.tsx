@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -121,6 +122,7 @@ const roleLabel = (r: string): string => {
 
 const BusinessDetailPage = (): JSX.Element => {
   const params = useParams();
+  const confirm = useConfirm();
   const id = typeof params.id === "string" ? params.id : "";
   const user = useAuthStore((state) => state.user);
   const hasAuthHydrated = useAuthStore((state) => state.hasAuthHydrated);
@@ -313,8 +315,13 @@ const BusinessDetailPage = (): JSX.Element => {
           type="button"
           disabled={reconcileMutation.isPending}
           className="inline-flex items-center gap-2 rounded-xl border border-outline-variant/20 bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-bright disabled:opacity-50"
-          onClick={() => {
-            if (typeof window !== "undefined" && window.confirm("¿Alinear rutas y clientes de este negocio ahora?")) {
+          onClick={async () => {
+            const result = await confirm({
+              title: "¿Sincronizar este negocio?",
+              description: "Se alinean rutas y clientes con los encargados del negocio.",
+              confirmLabel: "Sincronizar"
+            });
+            if (result.confirmed) {
               void reconcileMutation.mutateAsync().catch(() => {});
             }
           }}
@@ -390,8 +397,13 @@ const BusinessDetailPage = (): JSX.Element => {
               type="button"
               disabled={reconcileMutation.isPending}
               className="w-full rounded-2xl bg-gradient-to-br from-primary to-primary-container py-4 text-sm font-bold text-on-primary shadow-lg shadow-primary/20 active:scale-[0.97] transition-all disabled:opacity-50"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.confirm("¿Ejecutar sincronización ahora?")) {
+              onClick={async () => {
+                const result = await confirm({
+                  title: "¿Sincronizar este negocio?",
+                  description: "Se alinean rutas y clientes con los encargados del negocio.",
+                  confirmLabel: "Sincronizar"
+                });
+                if (result.confirmed) {
                   void reconcileMutation.mutateAsync().catch(() => {});
                 }
               }}
@@ -684,13 +696,15 @@ const BusinessDetailPage = (): JSX.Element => {
                           className="ml-auto flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-tighter text-error/60 transition-colors group-hover:bg-error/10 hover:text-error"
                           type="button"
                           disabled={removeMutation.isPending}
-                          onClick={() => {
-                            if (
-                              typeof window !== "undefined" &&
-                              window.confirm(
-                                "¿Quitar a este usuario del negocio? Pasará a rol Cliente sin negocio asignado hasta que un administrador lo gestione."
-                              )
-                            ) {
+                          onClick={async () => {
+                            const result = await confirm({
+                              title: "¿Quitar a este usuario del negocio?",
+                              description:
+                                "Pasará a rol Cliente sin negocio asignado hasta que un administrador lo gestione.",
+                              confirmLabel: "Quitar del negocio",
+                              tone: "danger"
+                            });
+                            if (result.confirmed) {
                               void removeMutation.mutateAsync(m.userId).catch(() => {});
                             }
                           }}

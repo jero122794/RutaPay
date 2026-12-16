@@ -1,4 +1,5 @@
 // backend/src/modules/routes/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { Prisma } from "@prisma/client";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
 import { prismaPaginationBounds } from "../../shared/pagination.schema.js";
@@ -46,7 +47,7 @@ const routeViewById = async (id: string): Promise<RouteView> => {
   });
 
   if (!route) {
-    throw new Error("Route not found.");
+    throw new BusinessError("Route not found.");
   }
 
   return {
@@ -71,7 +72,7 @@ const ensureManagerRole = async (managerId: string): Promise<void> => {
   });
 
   if (!managerRole) {
-    throw new Error("Assigned manager must have ROUTE_MANAGER role.");
+    throw new BusinessError("Assigned manager must have ROUTE_MANAGER role.");
   }
 };
 
@@ -184,7 +185,7 @@ export const createRoute = async (
     select: { businessId: true }
   });
   if (!manager) {
-    throw new Error("Manager not found.");
+    throw new BusinessError("Manager not found.");
   }
 
   const isSuper = actorRoles.includes("SUPER_ADMIN");
@@ -193,16 +194,16 @@ export const createRoute = async (
     businessId = manager.businessId ?? actorBusinessId ?? null;
   } else {
     if (!actorBusinessId) {
-      throw new Error("Admin must belong to a business.");
+      throw new BusinessError("Admin must belong to a business.");
     }
     if (manager.businessId !== actorBusinessId) {
-      throw new Error("Manager must belong to your business.");
+      throw new BusinessError("Manager must belong to your business.");
     }
     businessId = actorBusinessId;
   }
 
   if (!businessId) {
-    throw new Error("Assign the route manager to a business before creating a route.");
+    throw new BusinessError("Assign the route manager to a business before creating a route.");
   }
 
   const created = await prisma.route.create({
@@ -232,7 +233,7 @@ export const getRouteById = async (
   });
 
   if (!raw) {
-    throw new Error("Route not found.");
+    throw new BusinessError("Route not found.");
   }
 
   const isSuper = actorRoles.includes("SUPER_ADMIN");
@@ -241,10 +242,10 @@ export const getRouteById = async (
 
   if (isAdmin) {
     if (!actorBusinessId || raw.businessId !== actorBusinessId) {
-      throw new Error("You do not have access to this route.");
+      throw new BusinessError("You do not have access to this route.");
     }
   } else if (!isSuper && !isRouteManagerOwner) {
-    throw new Error("You do not have access to this route.");
+    throw new BusinessError("You do not have access to this route.");
   }
 
   return {
@@ -274,11 +275,11 @@ export const updateRoute = async (
       select: { businessId: true }
     });
     if (!manager) {
-      throw new Error("Manager not found.");
+      throw new BusinessError("Manager not found.");
     }
     const isSuper = actorRoles.includes("SUPER_ADMIN");
     if (!isSuper && actorBusinessId && manager.businessId !== actorBusinessId) {
-      throw new Error("Manager must belong to your business.");
+      throw new BusinessError("Manager must belong to your business.");
     }
   }
 

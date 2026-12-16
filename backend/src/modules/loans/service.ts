@@ -1,7 +1,8 @@
 // backend/src/modules/loans/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { LoanStatus, Prisma } from "@prisma/client";
 import { calculateLoan } from "../../shared/loan-calculator.js";
-import { installmentInterestPortionCOP, interestSharePerInstallmentCOP } from "../../shared/late-penalty.js";
+import { installmentInterestPortionCOP } from "../../shared/late-penalty.js";
 import { assertLoanAccessForActor, loanRowWithoutRoute } from "../../shared/loan-ownership.js";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
 import { prismaPaginationBounds } from "../../shared/pagination.schema.js";
@@ -185,7 +186,7 @@ export const createLoan = async (
 ): Promise<LoanView> => {
   const route = await prisma.route.findUnique({ where: { id: input.routeId } });
   if (!route) {
-    throw new Error("Route not found.");
+    throw new BusinessError("Route not found.");
   }
 
   const isSuper = actorRoles.includes("SUPER_ADMIN");
@@ -195,10 +196,10 @@ export const createLoan = async (
 
   if (isAdmin) {
     if (!actorBusinessId || route.businessId !== actorBusinessId) {
-      throw new Error("You do not have access to this route.");
+      throw new BusinessError("You do not have access to this route.");
     }
   } else if (!isSuper && route.managerId !== actorId) {
-    throw new Error("You do not have access to this route.");
+    throw new BusinessError("You do not have access to this route.");
   }
 
   const routeClient = await prisma.routeClient.findUnique({
@@ -211,7 +212,7 @@ export const createLoan = async (
   });
 
   if (!routeClient) {
-    throw new Error("Client is not assigned to this route.");
+    throw new BusinessError("Client is not assigned to this route.");
   }
 
   const preview = calculateLoanPreview({
@@ -274,7 +275,7 @@ export const createLoan = async (
     include: { client: { select: { name: true } } }
   });
   if (!loanWithClient) {
-    throw new Error("Loan not found after creation.");
+    throw new BusinessError("Loan not found after creation.");
   }
   return mapLoan(loanWithClient);
 };
@@ -302,7 +303,7 @@ export const updateLoanStatus = async (
   const isAdmin =
     actorRoles.includes("ADMIN") || actorRoles.includes("SUPER_ADMIN");
   if (!isAdmin) {
-    throw new Error("Only administrators can change loan status.");
+    throw new BusinessError("Only administrators can change loan status.");
   }
   const updated = await prisma.loan.update({
     where: { id },
@@ -320,14 +321,14 @@ export const deleteLoan = async (
 ): Promise<void> => {
   const isAdminOnly = actorRoles.includes("ADMIN") || actorRoles.includes("SUPER_ADMIN");
   if (!isAdminOnly) {
-    throw new Error("Only administrators can delete loans.");
+    throw new BusinessError("Only administrators can delete loans.");
   }
 
   await assertLoanAccessForActor(id, actorId, actorRoles, actorBusinessId);
 
   const paymentCount = await prisma.payment.count({ where: { loanId: id } });
   if (paymentCount > 0) {
-    throw new Error("Cannot delete a loan that has registered payments.");
+    throw new BusinessError("Cannot delete a loan that has registered payments.");
   }
 
   await prisma.$transaction(async (tx) => {
@@ -345,14 +346,14 @@ export const updateLoanTerms = async (
 ): Promise<LoanView> => {
   const isAdminOnly = actorRoles.includes("ADMIN") || actorRoles.includes("SUPER_ADMIN");
   if (!isAdminOnly) {
-    throw new Error("Only administrators can update loan terms.");
+    throw new BusinessError("Only administrators can update loan terms.");
   }
 
   const loan = await assertLoanAccessForActor(id, actorId, actorRoles, actorBusinessId);
   const row = loanRowWithoutRoute(loan);
 
   if (row.status !== "ACTIVE") {
-    throw new Error("Only ACTIVE loans can have terms corrected.");
+    throw new BusinessError("Only ACTIVE loans can have terms corrected.");
   }
 
   const [paymentCount, schedules] = await Promise.all([
@@ -361,14 +362,14 @@ export const updateLoanTerms = async (
   ]);
 
   if (paymentCount > 0) {
-    throw new Error("Cannot correct terms after payments have been registered.");
+    throw new BusinessError("Cannot correct terms after payments have been registered.");
   }
 
   const hasCollected = schedules.some(
     (s) => decimalToNumber(s.paidAmount) > 0 || s.status === "PAID" || s.status === "PARTIAL"
   );
   if (hasCollected) {
-    throw new Error("Cannot correct terms after installments have been collected.");
+    throw new BusinessError("Cannot correct terms after installments have been collected.");
   }
 
   const principal = decimalToNumber(row.principal);
@@ -497,22 +498,22 @@ export const applyInterestToSchedule = async (
 
   const canApply = actorRoles.includes("ADMIN") || actorRoles.includes("SUPER_ADMIN") || actorRoles.includes("ROUTE_MANAGER");
   if (!canApply) {
-    throw new Error("You do not have permission to apply interest.");
+    throw new BusinessError("You do not have permission to apply interest.");
   }
 
   const result = await prisma.$transaction(async (tx) => {
     const schedule = await tx.paymentSchedule.findUnique({ where: { id: scheduleId } });
     if (!schedule || schedule.loanId !== loanId) {
-      throw new Error("Schedule not found for this loan.");
+      throw new BusinessError("Schedule not found for this loan.");
     }
 
     if (schedule.interestApplied) {
-      throw new Error("Interest is already applied to this installment.");
+      throw new BusinessError("Interest is already applied to this installment.");
     }
 
     const paidAmount = Math.round(decimalToNumber(schedule.paidAmount));
     if (paidAmount > 0 || schedule.status === "PAID" || schedule.status === "PARTIAL") {
-      throw new Error("Cannot apply interest after payments have been registered for this installment.");
+      throw new BusinessError("Cannot apply interest after payments have been registered for this installment.");
     }
 
     const loan = await tx.loan.findUnique({
@@ -520,21 +521,20 @@ export const applyInterestToSchedule = async (
       select: { totalInterest: true, installmentCount: true }
     });
     if (!loan) {
-      throw new Error("Loan not found.");
+      throw new BusinessError("Loan not found.");
     }
 
+    // Late interest for one installment = that installment's share of the loan interest.
+    // (Previously the last installment received "total interest minus what was already
+    // applied", so applying it only to the last one charged the WHOLE loan interest as mora.)
     const totalInterestCOP = Math.round(decimalToNumber(loan.totalInterest));
-    const share = interestSharePerInstallmentCOP(totalInterestCOP, loan.installmentCount);
-
-    let interestToApply = share;
-    const isLastInstallment = schedule.installmentNumber === loan.installmentCount;
-    if (isLastInstallment) {
-      const agg = await tx.paymentSchedule.aggregate({
-        _sum: { interestAmount: true },
-        where: { loanId, interestApplied: true }
-      });
-      const alreadyApplied = agg._sum.interestAmount ? Math.round(decimalToNumber(agg._sum.interestAmount)) : 0;
-      interestToApply = Math.max(totalInterestCOP - alreadyApplied, 0);
+    const interestToApply = installmentInterestPortionCOP(
+      totalInterestCOP,
+      loan.installmentCount,
+      schedule.installmentNumber
+    );
+    if (interestToApply <= 0) {
+      throw new BusinessError("Este préstamo no tiene interés para aplicar a la cuota.");
     }
 
     const updated = await tx.paymentSchedule.update({
