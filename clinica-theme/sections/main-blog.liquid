@@ -1,0 +1,2 @@
+<section class="section"><div class="container"><h1 class="h2">{{ blog.title }}</h1><div class="grid-3">{% for a in blog.articles %}<a class="card" href="{{ a.url }}"><h2 class="h4">{{ a.title }}</h2><p class="muted">{{ a.excerpt_or_content | strip_html | truncate: 120 }}</p></a>{% endfor %}</div></div></section>
+{% schema %}{"name":"Blog"}{% endschema %}

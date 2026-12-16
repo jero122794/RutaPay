@@ -1,0 +1,19 @@
+<section class="section section--surface" id="medicos">
+  <div class="container">
+    <div class="section__head section__head--row reveal"><div><p class="eyebrow">{{ section.settings.eyebrow }}</p><h2 class="h2">{{ section.settings.heading }}</h2></div>
+      <div class="slider-nav"><button data-prev aria-label="Anterior">←</button><button data-next aria-label="Siguiente">→</button></div></div>
+    <div class="slider" data-slider>
+      {% for block in section.blocks %}
+      <article class="doctor" {{ block.shopify_attributes }}>
+        <div class="doctor__media">{% render 'img', image: block.settings.image, fallback: block.settings.image_url, alt: block.settings.name, class: 'cover' %}</div>
+        <h3 class="h4">{{ block.settings.name }}</h3><p class="muted">{{ block.settings.role }}</p><p class="tiny">Céd. Prof. {{ block.settings.cedula }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% schema %}
+{"name":"Médicos (carrusel)","settings":[{"type":"text","id":"eyebrow","label":"Antetítulo","default":"Nuestro equipo"},{"type":"text","id":"heading","label":"Título","default":"Especialistas certificados"}],
+"blocks":[{"type":"doctor","name":"Médico","settings":[{"type":"text","id":"name","label":"Nombre","default":"Dra. Nombre"},{"type":"text","id":"role","label":"Especialidad","default":"Especialidad"},{"type":"text","id":"cedula","label":"Cédula","default":"0000000"},{"type":"image_picker","id":"image","label":"Foto"},{"type":"text","id":"image_url","label":"URL de foto de respaldo"}]}],
+"presets":[{"name":"Médicos"}]}
+{% endschema %}

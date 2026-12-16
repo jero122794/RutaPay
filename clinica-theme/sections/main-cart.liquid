@@ -1,0 +1,4 @@
+<section class="section"><div class="container container--narrow"><h1 class="h2">{{ 'cart.title' | t }}</h1>
+{% if cart.item_count > 0 %}<form action="{{ routes.cart_url }}" method="post">{% for item in cart.items %}<div class="cart-row"><span>{{ item.product.title }}</span><input type="number" name="updates[]" value="{{ item.quantity }}" min="0" aria-label="Cantidad de {{ item.product.title }}"><span>{{ item.final_line_price | money }}</span></div>{% endfor %}<p class="price">Total: {{ cart.total_price | money }}</p><button class="btn btn--ghost" name="update">Actualizar</button> <button class="btn btn--primary" name="checkout">Pagar</button></form>
+{% else %}<p>{{ 'cart.empty' | t }}.</p><a class="btn btn--primary" href="{{ routes.all_products_collection_url }}">Ver paquetes</a>{% endif %}</div></section>
+{% schema %}{"name":"Carrito"}{% endschema %}

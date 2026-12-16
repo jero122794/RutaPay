@@ -1,0 +1,30 @@
+<section class="hero">
+  <div class="container hero__grid">
+    <div class="hero__copy reveal">
+      <p class="eyebrow">{{ section.settings.eyebrow }}</p>
+      <h1 class="display">{{ section.settings.heading }}</h1>
+      <p class="lead">{{ section.settings.text }}</p>
+      <div class="btn-row">
+        {% render 'button', label: section.settings.btn1, url: section.settings.btn1_url %}
+        {% render 'button', label: section.settings.btn2, url: section.settings.btn2_url, style: 'btn--ghost' %}
+      </div>
+      <ul class="hero__stats">{% for block in section.blocks %}<li {{ block.shopify_attributes }}><strong>{{ block.settings.num }}</strong><span>{{ block.settings.label }}</span></li>{% endfor %}</ul>
+    </div>
+    <div class="hero__media reveal">
+      {% render 'img', image: section.settings.image, fallback: section.settings.image_url, alt: section.settings.heading, class: 'cover' %}
+      <div class="hero__badge"><strong>4.9 ★</strong><span>+1,200 reseñas de pacientes</span></div>
+    </div>
+  </div>
+</section>
+{% schema %}
+{"name":"Hero","settings":[
+{"type":"text","id":"eyebrow","label":"Antetítulo","default":"Clínica médica · Ciudad de México"},
+{"type":"text","id":"heading","label":"Título","default":"Medicina cercana, con la precisión que mereces"},
+{"type":"textarea","id":"text","label":"Texto","default":"Especialistas certificados, diagnóstico el mismo día y seguimiento personalizado en Roma Norte y Polanco."},
+{"type":"text","id":"btn1","label":"Botón 1","default":"Agendar cita"},{"type":"url","id":"btn1_url","label":"Enlace 1"},
+{"type":"text","id":"btn2","label":"Botón 2","default":"Ver especialidades"},{"type":"url","id":"btn2_url","label":"Enlace 2"},
+{"type":"image_picker","id":"image","label":"Imagen"},
+{"type":"text","id":"image_url","label":"URL de imagen de respaldo","default":"https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=1400&q=80"}],
+"blocks":[{"type":"stat","name":"Dato","settings":[{"type":"text","id":"num","label":"Número","default":"18"},{"type":"text","id":"label","label":"Etiqueta","default":"años de experiencia"}]}],
+"presets":[{"name":"Hero"}]}
+{% endschema %}

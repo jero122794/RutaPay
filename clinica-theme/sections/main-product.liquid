@@ -1,0 +1,6 @@
+<section class="section"><div class="container split">
+  <div class="split__media">{% if product.featured_media %}{{ product.featured_media | image_url: width: 1200 | image_tag: class: 'cover' }}{% endif %}</div>
+  <div class="split__copy"><p class="eyebrow">Paquete médico</p><h1 class="h2">{{ product.title }}</h1><p class="price">{{ product.price | money }}</p><div class="rte">{{ product.description }}</div>
+  {% form 'product', product %}<input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}"><button class="btn btn--primary" {% unless product.available %}disabled{% endunless %}>{% if product.available %}Agregar al carrito{% else %}Agotado{% endif %}</button>{% endform %}</div>
+</div></section>
+{% schema %}{"name":"Producto"}{% endschema %}

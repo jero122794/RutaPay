@@ -1,0 +1,13 @@
+<footer class="footer"><div class="container">
+  <div class="footer__top"><p class="display display--sm">{{ section.settings.tagline }}</p>{% render 'button', label: 'Agendar cita', url: '#agendar' %}</div>
+  <div class="footer__cols">
+    <div><strong>{{ shop.name }}</strong><p class="muted">{{ section.settings.legal }}</p></div>
+    <nav>{% for link in section.settings.menu.links %}<a href="{{ link.url }}">{{ link.title }}</a>{% endfor %}</nav>
+    <div><a href="https://wa.me/{{ settings.whatsapp }}">WhatsApp</a><a href="mailto:{{ shop.email }}">{{ shop.email }}</a></div>
+  </div>
+  <p class="tiny">© {{ 'now' | date: '%Y' }} {{ shop.name }}. Aviso de privacidad conforme a la LFPDPPP. Responsable sanitario: Dr. Responsable, Céd. Prof. 0000000.</p>
+</div></footer>
+<a class="wa-float" href="https://wa.me/{{ settings.whatsapp }}" aria-label="Escríbenos por WhatsApp">WhatsApp</a>
+{% schema %}
+{"name":"Pie de página","settings":[{"type":"text","id":"tagline","label":"Frase","default":"Tu salud, en buenas manos."},{"type":"link_list","id":"menu","label":"Menú","default":"footer"},{"type":"textarea","id":"legal","label":"Texto","default":"Clínica médica en Roma Norte y Polanco, Ciudad de México."}]}
+{% endschema %}

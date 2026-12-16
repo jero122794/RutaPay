@@ -1,0 +1,237 @@
+{
+ "sections": {
+  "hero": {
+   "type": "hero",
+   "settings": {
+    "image_url": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=1200&q=80"
+   },
+   "blocks": {
+    "s1": {
+     "type": "stat",
+     "settings": {
+      "num": "18",
+      "label": "años de experiencia"
+     }
+    },
+    "s2": {
+     "type": "stat",
+     "settings": {
+      "num": "25+",
+      "label": "especialistas"
+     }
+    },
+    "s3": {
+     "type": "stat",
+     "settings": {
+      "num": "40k",
+      "label": "pacientes atendidos"
+     }
+    }
+   },
+   "block_order": [
+    "s1",
+    "s2",
+    "s3"
+   ]
+  },
+  "services": {
+   "type": "services",
+   "blocks": {
+    "t0": {
+     "type": "tab",
+     "settings": {
+      "title": "Medicina interna",
+      "text": "<p>Valoración integral, control de diabetes, hipertensión y enfermedades crónicas.</p>",
+      "image_url": "https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=1200&q=80"
+     }
+    },
+    "t1": {
+     "type": "tab",
+     "settings": {
+      "title": "Cardiología",
+      "text": "<p>Electrocardiograma, ecocardiograma y prueba de esfuerzo en la misma visita.</p>",
+      "image_url": "https://images.unsplash.com/photo-1628348068343-c6a848d2b6dd?w=1200&q=80"
+     }
+    },
+    "t2": {
+     "type": "tab",
+     "settings": {
+      "title": "Ginecología",
+      "text": "<p>Control prenatal, colposcopía y consulta de salud femenina con calidez.</p>",
+      "image_url": "https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?w=1200&q=80"
+     }
+    },
+    "t3": {
+     "type": "tab",
+     "settings": {
+      "title": "Pediatría",
+      "text": "<p>Seguimiento del niño sano, vacunación y urgencias pediátricas.</p>",
+      "image_url": "https://images.unsplash.com/photo-1584515933487-779824d29309?w=1200&q=80"
+     }
+    }
+   },
+   "block_order": [
+    "t0",
+    "t1",
+    "t2",
+    "t3"
+   ]
+  },
+  "doctors": {
+   "type": "doctors",
+   "blocks": {
+    "d0": {
+     "type": "doctor",
+     "settings": {
+      "name": "Dra. Mariana Escobedo Ruiz",
+      "role": "Medicina interna",
+      "cedula": "8745123",
+      "image_url": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=1200&q=80"
+     }
+    },
+    "d1": {
+     "type": "doctor",
+     "settings": {
+      "name": "Dr. Andrés Villaseñor Lara",
+      "role": "Cardiología",
+      "cedula": "9123456",
+      "image_url": "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=1200&q=80"
+     }
+    },
+    "d2": {
+     "type": "doctor",
+     "settings": {
+      "name": "Dra. Lucía Benítez Ortega",
+      "role": "Ginecología y obstetricia",
+      "cedula": "10234567",
+      "image_url": "https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=1200&q=80"
+     }
+    },
+    "d3": {
+     "type": "doctor",
+     "settings": {
+      "name": "Dr. Rodrigo Saldaña Mier",
+      "role": "Pediatría",
+      "cedula": "8456712",
+      "image_url": "https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=1200&q=80"
+     }
+    }
+   },
+   "block_order": [
+    "d0",
+    "d1",
+    "d2",
+    "d3"
+   ]
+  },
+  "testimonials": {
+   "type": "testimonials",
+   "blocks": {
+    "q0": {
+     "type": "q",
+     "settings": {
+      "quote": "Me atendieron el mismo día y salí con diagnóstico claro. Un trato muy humano.",
+      "author": "Ana P., Roma Norte"
+     }
+    },
+    "q1": {
+     "type": "q",
+     "settings": {
+      "quote": "La Dra. Escobedo se tomó el tiempo de explicarme todo. Por fin controlé mi presión.",
+      "author": "Jorge M., Del Valle"
+     }
+    },
+    "q2": {
+     "type": "q",
+     "settings": {
+      "quote": "Instalaciones impecables y cero esperas. Mi hijo ya no le tiene miedo al pediatra.",
+      "author": "Carla R., Polanco"
+     }
+    }
+   },
+   "block_order": [
+    "q0",
+    "q1",
+    "q2"
+   ]
+  },
+  "booking": {
+   "type": "booking"
+  },
+  "locations": {
+   "type": "locations",
+   "blocks": {
+    "l1": {
+     "type": "loc",
+     "settings": {
+      "name": "Roma Norte",
+      "address": "Av. Álvaro Obregón 121, Roma Nte., Cuauhtémoc, 06700 Ciudad de México, CDMX",
+      "hours": "Lun–Sáb 8:00–20:00",
+      "phone": "55 5264 1180"
+     }
+    },
+    "l2": {
+     "type": "loc",
+     "settings": {
+      "name": "Polanco",
+      "address": "Av. Presidente Masaryk 340, Polanco V Secc., Miguel Hidalgo, 11560 Ciudad de México, CDMX",
+      "hours": "Lun–Vie 8:00–20:00 · Sáb 9:00–14:00",
+      "phone": "55 5280 4410"
+     }
+    }
+   },
+   "block_order": [
+    "l1",
+    "l2"
+   ]
+  },
+  "faq": {
+   "type": "faq",
+   "blocks": {
+    "f0": {
+     "type": "qa",
+     "settings": {
+      "q": "¿Aceptan seguros de gastos médicos mayores?",
+      "a": "<p>Trabajamos con las principales aseguradoras. Confirma tu póliza al agendar.</p>"
+     }
+    },
+    "f1": {
+     "type": "qa",
+     "settings": {
+      "q": "¿Cuánto cuesta la consulta?",
+      "a": "<p>La consulta de especialidad va de $900 a $1,400 MXN. La primera valoración no tiene costo.</p>"
+     }
+    },
+    "f2": {
+     "type": "qa",
+     "settings": {
+      "q": "¿Atienden urgencias?",
+      "a": "<p>Sí, por WhatsApp 24/7 y en sucursal de 8:00 a 20:00.</p>"
+     }
+    },
+    "f3": {
+     "type": "qa",
+     "settings": {
+      "q": "¿Emiten factura (CFDI)?",
+      "a": "<p>Sí. Solicítala con tu RFC el mismo día de la consulta.</p>"
+     }
+    }
+   },
+   "block_order": [
+    "f0",
+    "f1",
+    "f2",
+    "f3"
+   ]
+  }
+ },
+ "order": [
+  "hero",
+  "services",
+  "doctors",
+  "testimonials",
+  "booking",
+  "locations",
+  "faq"
+ ]
+}

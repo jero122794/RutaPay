@@ -1,0 +1,27 @@
+<header class="header" data-sticky>
+  <div class="container header__inner">
+    <a class="header__logo" href="{{ routes.root_url }}">
+      {%- if section.settings.logo != blank -%}{{ section.settings.logo | image_url: width: 300 | image_tag: alt: shop.name, height: 36, width: section.settings.logo.width | times: 36 | divided_by: section.settings.logo.height }}
+      {%- else -%}<span class="logo-mark">✚</span> {{ shop.name }}{%- endif -%}
+    </a>
+    <nav class="header__nav" aria-label="Principal">
+      {% for link in section.settings.menu.links %}<a href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title }}</a>{% endfor %}
+    </nav>
+    <div class="header__actions">
+      <a class="header__cart" href="{{ routes.cart_url }}" aria-label="Carrito">Carrito ({{ cart.item_count }})</a>
+      {% render 'button', label: section.settings.cta_label, url: section.settings.cta_url %}
+      <button class="header__burger" aria-expanded="false" aria-controls="drawer" data-burger>{{ 'general.menu' | t }}</button>
+    </div>
+  </div>
+  <div class="drawer" id="drawer" hidden>
+    {% for link in section.settings.menu.links %}<a href="{{ link.url }}">{{ link.title }}</a>{% endfor %}
+    {% render 'button', label: section.settings.cta_label, url: section.settings.cta_url %}
+  </div>
+</header>
+{% schema %}
+{"name":"Encabezado","settings":[
+{"type":"image_picker","id":"logo","label":"Logo"},
+{"type":"link_list","id":"menu","label":"Menú","default":"main-menu"},
+{"type":"text","id":"cta_label","label":"Botón","default":"Agendar cita"},
+{"type":"url","id":"cta_url","label":"Enlace del botón"}]}
+{% endschema %}

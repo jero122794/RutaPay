@@ -1,0 +1,19 @@
+<section class="section" id="agendar"><div class="container">
+  <div class="booking reveal">
+    <div><p class="eyebrow">{{ section.settings.eyebrow }}</p><h2 class="h2">{{ section.settings.heading }}</h2><p class="lead">{{ section.settings.text }}</p></div>
+    {% form 'contact', class: 'booking__form' %}
+      {% if form.posted_successfully? %}<p class="notice" role="status">Recibimos tu solicitud. Te contactaremos en menos de 2 horas hábiles.</p>{% endif %}
+      {% if form.errors %}<p class="notice notice--err" role="alert">Revisa los campos marcados: {{ form.errors | default_errors }}</p>{% endif %}
+      <label>Nombre completo<input name="contact[name]" autocomplete="name" required></label>
+      <label>Teléfono<input name="contact[phone]" type="tel" autocomplete="tel" required></label>
+      <label>Correo<input name="contact[email]" type="email" autocomplete="email" required></label>
+      <label>Especialidad<select name="contact[especialidad]">{% assign opts = section.settings.options | split: ',' %}{% for o in opts %}<option>{{ o | strip }}</option>{% endfor %}</select></label>
+      <label>Sucursal<select name="contact[sucursal]"><option>Roma Norte</option><option>Polanco</option></select></label>
+      <label>Fecha preferida<input name="contact[fecha]" type="date"></label>
+      <button class="btn btn--primary" type="submit">Solicitar cita<span class="btn__arrow" aria-hidden="true">→</span></button>
+    {% endform %}
+  </div>
+</div></section>
+{% schema %}
+{"name":"Agendar cita","settings":[{"type":"text","id":"eyebrow","label":"Antetítulo","default":"Agenda"},{"type":"text","id":"heading","label":"Título","default":"Agenda tu cita en minutos"},{"type":"textarea","id":"text","label":"Texto","default":"Elige especialidad y sucursal. Confirmamos por WhatsApp."},{"type":"text","id":"options","label":"Especialidades (separadas por coma)","default":"Medicina interna, Cardiología, Ginecología, Pediatría, Dermatología"}],"presets":[{"name":"Agendar cita"}]}
+{% endschema %}

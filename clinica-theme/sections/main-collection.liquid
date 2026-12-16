@@ -1,0 +1,4 @@
+<section class="section"><div class="container"><h1 class="h2">{{ collection.title }}</h1>
+{% paginate collection.products by 12 %}<div class="grid-3">{% for p in collection.products %}<a class="card" href="{{ p.url }}">{% if p.featured_media %}{{ p.featured_media | image_url: width: 600 | image_tag: class: 'cover', loading: 'lazy' }}{% endif %}<h2 class="h4">{{ p.title }}</h2><p>{{ p.price | money }}</p></a>{% else %}<p>Aún no hay paquetes en esta colección.</p>{% endfor %}</div>{{ paginate | default_pagination }}{% endpaginate %}
+</div></section>
+{% schema %}{"name":"Colección"}{% endschema %}

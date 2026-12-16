@@ -1,0 +1,5 @@
+<div class="announce"><div class="marquee"><div class="marquee__track">{% for i in (1..4) %}{% for block in section.blocks %}<span>{{ block.settings.text }}</span><span aria-hidden="true">✦</span>{% endfor %}{% endfor %}</div></div></div>
+{% schema %}
+{"name":"Barra de anuncios","blocks":[{"type":"msg","name":"Mensaje","settings":[{"type":"text","id":"text","label":"Texto","default":"Primera consulta de valoración sin costo"}]}],
+"default":{"blocks":[{"type":"msg","settings":{"text":"Primera consulta de valoración sin costo"}},{"type":"msg","settings":{"text":"Atención en Roma Norte y Polanco"}},{"type":"msg","settings":{"text":"Urgencias por WhatsApp 24/7"}}]}}
+{% endschema %}
