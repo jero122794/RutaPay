@@ -30,6 +30,16 @@ export const loanScheduleInterestParamsSchema = z.object({
   scheduleId: z.string().cuid()
 });
 
+export const lateChargeParamsSchema = z.object({
+  id: z.string().cuid(),
+  // Legacy backfilled charges use "legacy_<scheduleId>" ids, so not strictly cuid.
+  chargeId: z.string().min(1).max(64)
+});
+
+export const reverseLateChargeSchema = z.object({
+  reason: z.string().trim().min(1).max(300)
+});
+
 export const createLoanSchema = z.object({
   routeId: z.string().cuid(),
   clientId: z.string().cuid(),

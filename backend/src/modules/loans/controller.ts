@@ -7,10 +7,13 @@ import {
   calculateLoanSchema,
   createLoanSchema,
   loanIdParamsSchema,
+  lateChargeParamsSchema,
   loanScheduleInterestParamsSchema,
+  reverseLateChargeSchema,
   updateLoanStatusSchema,
   updateLoanTermsSchema
 } from "./schema.js";
+import * as lateChargeService from "./late-charges.service.js";
 import * as loanService from "./service.js";
 
 export const listLoansController = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
@@ -119,18 +122,59 @@ export const applyScheduleInterestController = async (
 
   await writeAuditLog({
     userId: actor.id,
-    action: "LOAN_SCHEDULE_INTEREST_APPLY",
-    resourceType: "payment_schedule",
-    resourceId: scheduleId,
-    newValue: { loanId: id, scheduleId, interestAmount: updated.interestAmount },
+    action: "LATE_CHARGE_APPLY",
+    resourceType: "late_charge",
+    resourceId: updated.id,
+    newValue: { loanId: id, scheduleId, type: updated.type, amount: updated.amount },
     ip: clientIp(request),
     userAgent: userAgentHeader(request)
   });
 
   reply.send({
     data: updated,
-    message: "Interés aplicado a la cuota."
+    message: "Recargo aplicado a la cuota."
   });
+};
+
+export const getLateChargesController = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+  const actor = ensureActor(request);
+  const { id } = loanIdParamsSchema.parse(request.params);
+  const data = await lateChargeService.getLateChargesOverview(id, actor.id, actor.roles, actor.businessId);
+  reply.send({ data });
+};
+
+export const applyTermChargeController = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+  const actor = ensureActor(request);
+  const { id } = loanIdParamsSchema.parse(request.params);
+  const charge = await lateChargeService.applyTermLateCharge(id, actor.id, actor.roles, actor.businessId);
+  await writeAuditLog({
+    userId: actor.id,
+    action: "LATE_CHARGE_APPLY",
+    resourceType: "late_charge",
+    resourceId: charge.id,
+    newValue: { loanId: id, type: charge.type, periodNumber: charge.periodNumber, amount: charge.amount },
+    ip: clientIp(request),
+    userAgent: userAgentHeader(request)
+  });
+  reply.code(201).send({ data: charge, message: "Recargo por plazo vencido aplicado." });
+};
+
+export const reverseLateChargeController = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+  const actor = ensureActor(request);
+  const { id, chargeId } = lateChargeParamsSchema.parse(request.params);
+  const { reason } = reverseLateChargeSchema.parse(request.body);
+  const charge = await lateChargeService.reverseLateCharge(id, chargeId, reason, actor.id, actor.roles, actor.businessId);
+  await writeAuditLog({
+    userId: actor.id,
+    action: "LATE_CHARGE_REVERSE",
+    resourceType: "late_charge",
+    resourceId: charge.id,
+    oldValue: { status: "ACTIVE", amount: charge.amount },
+    newValue: { loanId: id, status: "REVERSED", reason },
+    ip: clientIp(request),
+    userAgent: userAgentHeader(request)
+  });
+  reply.send({ data: charge, message: "Recargo anulado." });
 };
 
 export const updateLoanTermsController = async (

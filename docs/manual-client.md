@@ -125,22 +125,18 @@ Las fechas exactas las encuentras en el plan de cuotas de tu préstamo. Dependen
 | Mensual | Cada mes |
 
 ### Recargos por mora
-Si pagas después de la fecha límite:
+Si te atrasas, tu encargado puede aplicar un recargo:
 
-| Días de retraso | Recargo |
-|----------------|---------|
-| 0 a 3 días | Sin recargo — período de gracia |
-| 4 a 15 días | +50% del interés de esa cuota |
-| Más de 15 días | +100% del interés de esa cuota |
+| Situación | Recargo |
+|-----------|---------|
+| Una cuota vencida sin pagar | El interés de esa cuota (una sola vez por cuota) |
+| Terminó el plazo del préstamo y aún debes saldo | Una vuelta completa del interés del préstamo, y otra más por cada 30 días que sigas debiendo |
 
-**Ejemplo práctico:**
-- Tu cuota vence el 20 de abril y el interés de esa cuota es $20.000
-- Si pagas el 22 de abril (2 días tarde): sin recargo → pagas $100.000 (cuota normal)
-- Si pagas el 25 de abril (5 días tarde): mora = $10.000 → pagas $110.000
-- Si pagas el 10 de mayo (20 días tarde): mora = $20.000 → pagas $120.000
+**Ejemplo práctico:** préstamo de $1.000.000 al 20% en 10 cuotas semanales (interés total $466.667, $46.667 por cuota).
+- Si la cuota 3 vence y no la pagas, el recargo puede ser de $46.667.
+- Si llega la fecha final y aún debes, el recargo puede ser de $466.667, y otros $466.667 si pasan 30 días más.
 
-**Regla de gracia especial:**
-Si debes una cuota vencida y la pagas antes o el mismo día que vence la siguiente cuota, el sistema condona la mora. Consulta con tu encargado si esta regla aplica en tu caso.
+Pagar a tiempo evita cualquier recargo. Si tienes dudas sobre un recargo, consulta con tu encargado.
 
 ---
 

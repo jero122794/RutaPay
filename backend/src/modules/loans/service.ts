@@ -2,7 +2,8 @@
 import { BusinessError } from "../../shared/business-error.js";
 import type { LoanStatus, Prisma } from "@prisma/client";
 import { calculateLoan } from "../../shared/loan-calculator.js";
-import { installmentInterestPortionCOP, interestSharePerInstallmentCOP } from "../../shared/late-penalty.js";
+import { installmentInterestPortionCOP } from "../../shared/late-penalty.js";
+import { applyInstallmentLateCharge, installmentChargeEligibility } from "./late-charges.service.js";
 import { assertLoanAccessForActor, loanRowWithoutRoute } from "../../shared/loan-ownership.js";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
 import { prismaPaginationBounds } from "../../shared/pagination.schema.js";
@@ -54,6 +55,10 @@ interface ScheduleView {
   paidAmount: number;
   status: "PENDING" | "PAID" | "OVERDUE" | "PARTIAL";
   paidAt: Date | null;
+  /** E1: an overdue installment that can receive a late charge right now. */
+  lateChargeEligible: boolean;
+  lateChargeAmount: number;
+  lateChargeReason: string | null;
 }
 
 const decimalToNumber = (value: Prisma.Decimal): number => Number(value.toString());
@@ -364,6 +369,11 @@ export const updateLoanTerms = async (
   if (paymentCount > 0) {
     throw new BusinessError("Cannot correct terms after payments have been registered.");
   }
+  // Rebuilding the schedule would wipe the late-charge history attached to it.
+  const lateChargeCount = await prisma.lateCharge.count({ where: { loanId: id } });
+  if (lateChargeCount > 0) {
+    throw new BusinessError("No se pueden corregir las condiciones de un préstamo que ya tiene recargos.", 409);
+  }
 
   const hasCollected = schedules.some(
     (s) => decimalToNumber(s.paidAmount) > 0 || s.status === "PAID" || s.status === "PARTIAL"
@@ -446,7 +456,10 @@ export const getLoanSchedule = async (
     orderBy: { installmentNumber: "asc" }
   });
 
+  const eligibility = await installmentChargeEligibility(loanId, schedule);
+
   return schedule.map((item) => {
+    const charge = eligibility.get(item.id);
     const amount = decimalToNumber(item.amount);
     // Manual late interest (mora) charged on top of the baked-in interest portion.
     const manualInterest = item.interestApplied ? Math.round(decimalToNumber(item.interestAmount)) : 0;
@@ -482,86 +495,13 @@ export const getLoanSchedule = async (
       pendingAmount,
       paidAmount,
       status: item.status,
-      paidAt: item.paidAt
+      paidAt: item.paidAt,
+      lateChargeEligible: charge?.eligible ?? false,
+      lateChargeAmount: charge?.amount ?? 0,
+      lateChargeReason: charge?.reason ?? null
     };
   });
 };
 
-export const applyInterestToSchedule = async (
-  loanId: string,
-  scheduleId: string,
-  actorId: string,
-  actorRoles: string[],
-  actorBusinessId: string | null
-): Promise<{ scheduleId: string; interestAmount: number; interestApplied: true }> => {
-  await assertLoanAccessForActor(loanId, actorId, actorRoles, actorBusinessId);
-
-  const canApply = actorRoles.includes("ADMIN") || actorRoles.includes("SUPER_ADMIN") || actorRoles.includes("ROUTE_MANAGER");
-  if (!canApply) {
-    throw new BusinessError("You do not have permission to apply interest.");
-  }
-
-  const result = await prisma.$transaction(async (tx) => {
-    const schedule = await tx.paymentSchedule.findUnique({ where: { id: scheduleId } });
-    if (!schedule || schedule.loanId !== loanId) {
-      throw new BusinessError("Schedule not found for this loan.");
-    }
-
-    if (schedule.interestApplied) {
-      throw new BusinessError("Interest is already applied to this installment.");
-    }
-
-    const paidAmount = Math.round(decimalToNumber(schedule.paidAmount));
-    if (paidAmount > 0 || schedule.status === "PAID" || schedule.status === "PARTIAL") {
-      throw new BusinessError("Cannot apply interest after payments have been registered for this installment.");
-    }
-
-    const loan = await tx.loan.findUnique({
-      where: { id: loanId },
-      select: { totalInterest: true, installmentCount: true }
-    });
-    if (!loan) {
-      throw new BusinessError("Loan not found.");
-    }
-
-    // Business rule (intentional): a regular installment gets its share of the loan
-    // interest as an extra charge. The LAST installment is the "se pasó del plazo"
-    // charge: one more full round of loan interest, minus extra interest already
-    // charged on earlier installments (total extra charges are capped at one round).
-    const totalInterestCOP = Math.round(decimalToNumber(loan.totalInterest));
-    const share = interestSharePerInstallmentCOP(totalInterestCOP, loan.installmentCount);
-
-    let interestToApply = share;
-    const isLastInstallment = schedule.installmentNumber === loan.installmentCount;
-    if (isLastInstallment) {
-      const agg = await tx.paymentSchedule.aggregate({
-        _sum: { interestAmount: true },
-        where: { loanId, interestApplied: true }
-      });
-      const alreadyApplied = agg._sum.interestAmount ? Math.round(decimalToNumber(agg._sum.interestAmount)) : 0;
-      interestToApply = Math.max(totalInterestCOP - alreadyApplied, 0);
-    }
-    if (interestToApply <= 0) {
-      throw new BusinessError("Ya se cobró el máximo de interés extra permitido para este préstamo.");
-    }
-
-    const updated = await tx.paymentSchedule.update({
-      where: { id: scheduleId },
-      data: {
-        interestApplied: true,
-        interestAmount: interestToApply,
-        interestAppliedAt: new Date(),
-        interestAppliedById: actorId
-      },
-      select: { id: true, interestAmount: true, interestApplied: true }
-    });
-
-    return {
-      scheduleId: updated.id,
-      interestApplied: true as const,
-      interestAmount: Math.round(decimalToNumber(updated.interestAmount))
-    };
-  });
-
-  return result;
-};
+/** E1 late charge on one overdue installment (route kept as /apply-interest for compatibility). */
+export const applyInterestToSchedule = applyInstallmentLateCharge;

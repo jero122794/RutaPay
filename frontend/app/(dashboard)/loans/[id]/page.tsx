@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useConfirm } from "../../../../components/ui/ConfirmDialog";
 import Button from "../../../../components/ui/Button";
+import LateChargesPanel, { lateChargesQueryKey } from "../../../../components/loans/LateChargesPanel";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -76,6 +77,9 @@ interface ScheduleItem {
   interestAmount: number;
   latePenalty: number;
   interestPortion: number;
+  lateChargeEligible: boolean;
+  lateChargeAmount: number;
+  lateChargeReason: string | null;
   totalDue: number;
   pendingAmount: number;
   paidAmount: number;
@@ -349,19 +353,6 @@ const LoanDetailPage = (): JSX.Element => {
     }
   });
 
-  /** Mirrors backend applyInterestToSchedule: share per installment; last one = one full round minus extra already charged. */
-  const extraInterestFor = (installmentNumber: number): number => {
-    const loan = loanQuery.data?.data;
-    if (!loan || loan.installmentCount <= 0) return 0;
-    const share = Math.round(loan.totalInterest / loan.installmentCount);
-    if (installmentNumber !== loan.installmentCount) return share;
-    const alreadyApplied = (scheduleQuery.data?.data ?? []).reduce(
-      (acc, s) => acc + (s.interestApplied ? s.interestAmount : 0),
-      0
-    );
-    return Math.max(loan.totalInterest - alreadyApplied, 0);
-  };
-
   const [interestModal, setInterestModal] = useState<{ scheduleId: string; installmentNumber: number; amount: number } | null>(
     null
   );
@@ -371,7 +362,10 @@ const LoanDetailPage = (): JSX.Element => {
       await api.post(`/loans/${loanId}/schedule/${scheduleId}/apply-interest`);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["loan-schedule", loanId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["loan-schedule", loanId] }),
+        queryClient.invalidateQueries({ queryKey: lateChargesQueryKey(loanId) })
+      ]);
       setInterestModal(null);
     }
   });
@@ -620,19 +614,19 @@ const LoanDetailPage = (): JSX.Element => {
                           </td>
                           <td data-no-label="true" data-align="end" className="px-6 py-5 text-right lg:px-8">
                             <div className="flex items-center justify-end gap-2 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                              {canApplyInstallmentInterest && !item.interestApplied && item.paidAmount === 0 && item.status !== "PAID" && item.status !== "PARTIAL" ? (
+                              {canApplyInstallmentInterest && item.lateChargeEligible ? (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setInterestModal({
                                       scheduleId: item.id,
                                       installmentNumber: item.installmentNumber,
-                                      amount: extraInterestFor(item.installmentNumber)
+                                      amount: item.lateChargeAmount
                                     });
                                   }}
                                   className="rounded-lg border border-outline-variant/30 bg-surface-container-high px-3 py-1.5 text-[10px] font-extrabold text-on-surface hover:bg-surface-container-highest"
                                 >
-                                  Aplicar interés
+                                  Aplicar recargo
                                 </button>
                               ) : null}
 
@@ -676,6 +670,14 @@ const LoanDetailPage = (): JSX.Element => {
                   </div>
                 ) : null}
               </section>
+
+              {role !== "CLIENT" ? (
+                <LateChargesPanel
+                  loanId={loanId}
+                  canApply={canApplyInstallmentInterest}
+                  canReverse={canEditLoanTerms}
+                />
+              ) : null}
 
               {canSeePaymentHistory ? (
                 <section className="rounded-[2rem] border border-outline-variant/5 bg-surface-container-low p-8">
@@ -849,16 +851,17 @@ const LoanDetailPage = (): JSX.Element => {
       {interestModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-md rounded-2xl border border-outline-variant/20 bg-surface-container-low p-6 shadow-2xl">
-            <h2 className="font-headline text-lg font-bold text-on-surface">Aplicar interés a la cuota</h2>
+            <h2 className="font-headline text-lg font-bold text-on-surface">Aplicar recargo a la cuota vencida</h2>
             <p className="mt-2 text-sm text-on-surface-variant">
-              Vas a aplicar el interés correspondiente a la cuota{" "}
+              Vas a aplicar el recargo por mora a la cuota{" "}
               <span className="font-bold text-on-surface">#{String(interestModal.installmentNumber).padStart(2, "0")}</span>
               {interestModal.amount > 0 ? (
                 <>
-                  : se sumarán <span className="font-bold text-error">{formatCOP(interestModal.amount)}</span> de mora a su saldo
+                  : se sumarán <span className="font-bold text-error">{formatCOP(interestModal.amount)}</span> (el interés de esa
+                  cuota) a su saldo
                 </>
               ) : null}
-              . Esta acción no se puede revertir automáticamente.
+              . Un administrador puede anularlo después si no se ha pagado.
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <Button variant="ghost" onClick={() => setInterestModal(null)} disabled={applyInterestMutation.isPending}>
@@ -872,7 +875,7 @@ const LoanDetailPage = (): JSX.Element => {
                 loading={applyInterestMutation.isPending}
                 loadingText="Aplicando…"
               >
-                Aplicar interés
+                Aplicar recargo
               </Button>
             </div>
             {applyInterestMutation.isError ? (

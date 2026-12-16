@@ -2,6 +2,7 @@
 import { BusinessError } from "../../shared/business-error.js";
 import type { Prisma } from "@prisma/client";
 import { bogotaDayBoundsUtc, getBogotaTodayYmd } from "../../shared/bogota-day.js";
+import { lockLoanRow } from "../loans/late-charges.service.js";
 import { assertLoanAccessForActor } from "../../shared/loan-ownership.js";
 import { sanitizePlainText } from "../../shared/sanitize.js";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
@@ -169,6 +170,8 @@ export const createPayment = async (
     // Serialize concurrent payments on the same installment: without this row lock two
     // collectors (or a double tap + retry with a new key) read the same paid totals and
     // the second write silently overwrites the first, losing money from the ledger.
+    // Lock order everywhere: loan row, then installment row (avoids deadlocks with late charges).
+    await lockLoanRow(tx, input.loanId);
     await lockScheduleRow(tx, input.scheduleId);
 
     const schedule = await tx.paymentSchedule.findUnique({
@@ -353,6 +356,7 @@ export const reversePayment = async (
   }
 
   const reversed = await prisma.$transaction(async (tx) => {
+    await lockLoanRow(tx, payment.loanId);
     await lockScheduleRow(tx, payment.scheduleId!);
 
     // Re-read inside the lock: a concurrent reversal of the same payment must fail.
