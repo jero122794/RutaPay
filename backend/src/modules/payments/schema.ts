@@ -7,8 +7,10 @@ export const loanIdParamsSchema = z.object({
 
 export const createPaymentSchema = z.object({
   loanId: z.string().cuid(),
-  scheduleId: z.string().cuid().optional(),
-  amount: z.number().int().positive(),
+  // Every payment must target an installment: unlinked payments never reduced any
+  // balance, could not be reversed and left loans open forever.
+  scheduleId: z.string().cuid(),
+  amount: z.number().int().positive().max(9_999_999_999),
   // FULL = pay interest first then capital; INTEREST/CAPITAL = target a single bucket.
   allocation: z.enum(["FULL", "INTEREST", "CAPITAL"]).default("FULL"),
   method: z.enum(["CASH", "TRANSFER"]),

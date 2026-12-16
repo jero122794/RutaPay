@@ -1,7 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap");
 
 @tailwind base;
 @tailwind components;
@@ -105,6 +101,70 @@ button {
   box-shadow: 0 0 0 3px var(--primary-glow);
   border-color: var(--primary);
 }
+
+/* Consistent interaction affordances for every clickable element, including the
+   ~100 hand-styled buttons across pages that never set cursor/disabled states. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled),
+summary,
+label[for] {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+button,
+a {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Hover only where a real pointer exists: avoids "sticky" hover on phones after a tap. */
+@media (hover: none) {
+  .hover-lift:hover {
+    transform: none;
+  }
+}
+
+.hover-lift {
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), box-shadow 150ms, border-color 150ms;
+}
+
+@media (hover: hover) {
+  .hover-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Money / numeric columns never jitter when values change. */
+.tabular-nums,
+.rutapay-table td[data-mono="true"] {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes rp-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rp-dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes rp-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.rp-fade-in { animation: rp-fade-in 150ms ease-out both; }
+.rp-dialog-in { animation: rp-dialog-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+.rp-toast-in { animation: rp-toast-in 200ms cubic-bezier(0.2, 0, 0, 1) both; }
 
 @media (min-width: 1024px) {
   /* Desktop typography tokens */

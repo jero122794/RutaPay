@@ -5,6 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { useConfirm } from "../../../../components/ui/ConfirmDialog";
+import Button from "../../../../components/ui/Button";
+import LateChargesPanel, { lateChargesQueryKey } from "../../../../components/loans/LateChargesPanel";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -73,6 +76,10 @@ interface ScheduleItem {
   interestApplied: boolean;
   interestAmount: number;
   latePenalty: number;
+  interestPortion: number;
+  lateChargeEligible: boolean;
+  lateChargeAmount: number;
+  lateChargeReason: string | null;
   totalDue: number;
   pendingAmount: number;
   paidAmount: number;
@@ -210,6 +217,7 @@ const LoanDetailPage = (): JSX.Element => {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const loanId = params.id;
+  const confirm = useConfirm();
   const user = useAuthStore((state) => state.user);
   const hasAuthHydrated = useAuthStore((state) => state.hasAuthHydrated);
   const role: UserRole = pickPrimaryRole(getEffectiveRoles(user));
@@ -354,7 +362,10 @@ const LoanDetailPage = (): JSX.Element => {
       await api.post(`/loans/${loanId}/schedule/${scheduleId}/apply-interest`);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["loan-schedule", loanId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["loan-schedule", loanId] }),
+        queryClient.invalidateQueries({ queryKey: lateChargesQueryKey(loanId) })
+      ]);
       setInterestModal(null);
     }
   });
@@ -434,7 +445,7 @@ const LoanDetailPage = (): JSX.Element => {
               </button>
               {canRegisterPayment ? (
                 <Link
-                  href="/payments"
+                  href={`/payments?loanId=${loanId}`}
                   className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-extrabold text-on-primary shadow-none transition-all hover:shadow-[0_0_20px_rgba(105,246,184,0.3)]"
                 >
                   Registrar pago
@@ -602,27 +613,27 @@ const LoanDetailPage = (): JSX.Element => {
                             <ScheduleStatusCell item={item} />
                           </td>
                           <td data-no-label="true" data-align="end" className="px-6 py-5 text-right lg:px-8">
-                            <div className="flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover:opacity-100">
-                              {canApplyInstallmentInterest && !item.interestApplied && item.paidAmount === 0 && item.status !== "PAID" && item.status !== "PARTIAL" ? (
+                            <div className="flex items-center justify-end gap-2 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                              {canApplyInstallmentInterest && item.lateChargeEligible ? (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setInterestModal({
                                       scheduleId: item.id,
                                       installmentNumber: item.installmentNumber,
-                                      amount: item.amount
+                                      amount: item.lateChargeAmount
                                     });
                                   }}
                                   className="rounded-lg border border-outline-variant/30 bg-surface-container-high px-3 py-1.5 text-[10px] font-extrabold text-on-surface hover:bg-surface-container-highest"
                                 >
-                                  Aplicar interés
+                                  Aplicar recargo
                                 </button>
                               ) : null}
 
                               {item.status === "OVERDUE" && canRegisterPayment ? (
                                 <Link
-                                  href="/payments"
-                                  className="rounded-lg bg-error px-3 py-1.5 text-[10px] font-extrabold text-white"
+                                  href={`/payments?loanId=${loanId}`}
+                                  className="rounded-lg bg-error px-3 py-1.5 text-[10px] font-extrabold text-black transition-colors hover:bg-error-dim"
                                 >
                                   Cobrar
                                 </Link>
@@ -660,6 +671,14 @@ const LoanDetailPage = (): JSX.Element => {
                 ) : null}
               </section>
 
+              {role !== "CLIENT" ? (
+                <LateChargesPanel
+                  loanId={loanId}
+                  canApply={canApplyInstallmentInterest}
+                  canReverse={canEditLoanTerms}
+                />
+              ) : null}
+
               {canSeePaymentHistory ? (
                 <section className="rounded-[2rem] border border-outline-variant/5 bg-surface-container-low p-8">
                   <div className="mb-6 flex items-center justify-between">
@@ -669,7 +688,7 @@ const LoanDetailPage = (): JSX.Element => {
                       </span>
                       <h3 className="font-headline text-xl font-bold text-on-surface">Historial de pagos</h3>
                     </div>
-                    <Link href="/payments" className="text-sm font-bold text-primary hover:underline">
+                    <Link href={`/payments?loanId=${loanId}`} className="text-sm font-bold text-primary hover:underline">
                       Ver todo
                     </Link>
                   </div>
@@ -793,9 +812,15 @@ const LoanDetailPage = (): JSX.Element => {
                 <button
                   type="button"
                   disabled={!canSubmitTermsCorrection || deleteLoanMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm("¿Eliminar este préstamo de forma permanente? No hay pagos registrados en el sistema.")) {
-                      void deleteLoanMutation.mutateAsync();
+                  onClick={async () => {
+                    const result = await confirm({
+                      title: "¿Eliminar este préstamo?",
+                      description: "Se borran el préstamo y su plan de cuotas de forma permanente. Solo es posible porque no tiene pagos registrados.",
+                      confirmLabel: "Eliminar préstamo",
+                      tone: "danger"
+                    });
+                    if (result.confirmed) {
+                      deleteLoanMutation.mutate();
                     }
                   }}
                   className="mt-4 rounded-xl border border-error bg-transparent px-4 py-2 text-sm font-semibold text-error hover:bg-error/10 disabled:opacity-50"
@@ -811,7 +836,7 @@ const LoanDetailPage = (): JSX.Element => {
 
           {canRegisterPayment ? (
             <Link
-              href="/payments"
+              href={`/payments?loanId=${loanId}`}
               className="print:hidden fixed bottom-24 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-2xl transition-all active:scale-95 md:bottom-8 md:right-8 md:h-16 md:w-16"
               aria-label="Registrar pago"
             >
@@ -826,31 +851,32 @@ const LoanDetailPage = (): JSX.Element => {
       {interestModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-md rounded-2xl border border-outline-variant/20 bg-surface-container-low p-6 shadow-2xl">
-            <h2 className="font-headline text-lg font-bold text-on-surface">Aplicar interés a la cuota</h2>
+            <h2 className="font-headline text-lg font-bold text-on-surface">Aplicar recargo a la cuota vencida</h2>
             <p className="mt-2 text-sm text-on-surface-variant">
-              Vas a aplicar el interés correspondiente a la cuota{" "}
-              <span className="font-bold text-on-surface">#{String(interestModal.installmentNumber).padStart(2, "0")}</span>.
-              Esta acción no se puede revertir automáticamente.
+              Vas a aplicar el recargo por mora a la cuota{" "}
+              <span className="font-bold text-on-surface">#{String(interestModal.installmentNumber).padStart(2, "0")}</span>
+              {interestModal.amount > 0 ? (
+                <>
+                  : se sumarán <span className="font-bold text-error">{formatCOP(interestModal.amount)}</span> (el interés de esa
+                  cuota) a su saldo
+                </>
+              ) : null}
+              . Un administrador puede anularlo después si no se ha pagado.
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setInterestModal(null)}
-                disabled={applyInterestMutation.isPending}
-                className="rounded-xl border border-outline-variant/30 bg-transparent px-4 py-2 text-sm font-semibold text-on-surface hover:bg-surface-container-high disabled:opacity-50"
-              >
+              <Button variant="ghost" onClick={() => setInterestModal(null)} disabled={applyInterestMutation.isPending}>
                 Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await applyInterestMutation.mutateAsync(interestModal.scheduleId);
+              </Button>
+              <Button
+                onClick={() => {
+                  const target = interestModal;
+                  if (target) applyInterestMutation.mutate(target.scheduleId);
                 }}
-                disabled={applyInterestMutation.isPending}
-                className="rounded-xl bg-primary px-4 py-2 text-sm font-extrabold text-on-primary disabled:opacity-50"
+                loading={applyInterestMutation.isPending}
+                loadingText="Aplicando…"
               >
-                {applyInterestMutation.isPending ? "Aplicando…" : "Aplicar"}
-              </button>
+                Aplicar recargo
+              </Button>
             </div>
             {applyInterestMutation.isError ? (
               <p className="mt-3 text-sm text-error">{getErrorMessage(applyInterestMutation.error)}</p>

@@ -1,4 +1,5 @@
 // backend/src/shared/bogota-day.ts
+import { BusinessError } from "./business-error.js";
 /** Calendar day in America/Bogota as YYYY-MM-DD. */
 export const getBogotaTodayYmd = (): string => {
   return new Intl.DateTimeFormat("en-CA", {
@@ -50,7 +51,7 @@ export const bogotaCalendarDaysBetween = (dueUtc: Date, paymentUtc: Date): numbe
 export const bogotaDayBoundsUtc = (ymd: string): { start: Date; endExclusive: Date } => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
   if (!m) {
-    throw new Error("Invalid date format. Use YYYY-MM-DD.");
+    throw new BusinessError("Invalid date format. Use YYYY-MM-DD.", 400);
   }
   const y = Number(m[1]);
   const mo = Number(m[2]);

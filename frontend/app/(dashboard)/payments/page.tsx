@@ -2,9 +2,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import axios from "axios";
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -15,8 +14,11 @@ import { DEFAULT_PAGE_SIZE, type PageSize } from "../../../lib/page-size";
 import api from "../../../lib/api";
 import { formatCOP } from "../../../lib/formatters";
 import { formatBogotaDateFromString } from "../../../lib/bogota";
-import { useMutation } from "@tanstack/react-query";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
+import { getApiErrorMessage } from "../../../lib/api-error";
+import Button from "../../../components/ui/Button";
+import { useConfirm } from "../../../components/ui/ConfirmDialog";
+import { useToast } from "../../../components/ui/Toast";
 
 interface ListResponse<T> {
   data: T[];
@@ -91,12 +93,20 @@ const allocationLabel = (allocation: "CAPITAL" | "INTEREST" | "FULL" | null): st
   return "-";
 };
 
-const getErrorMessage = (error: unknown): string => {
-  if (axios.isAxiosError(error)) {
-    const message = (error.response?.data as { message?: string } | undefined)?.message;
-    return message ?? error.message;
-  }
-  return "Error desconocido.";
+const getErrorMessage = (error: unknown): string => getApiErrorMessage(error);
+
+const scheduleStatusMeta: Record<ScheduleItem["status"], { label: string; tone: string; border: string }> = {
+  PENDING: { label: "Pendiente", tone: "text-secondary", border: "border-secondary" },
+  PARTIAL: { label: "Abono parcial", tone: "text-tertiary", border: "border-tertiary" },
+  OVERDUE: { label: "Vencida", tone: "text-error", border: "border-error" },
+  PAID: { label: "Pagada", tone: "text-primary", border: "border-primary" }
+};
+
+const loanStatusLabel: Record<LoanItem["status"], string> = {
+  ACTIVE: "Activo",
+  COMPLETED: "Pagado",
+  DEFAULTED: "En mora",
+  RESTRUCTURED: "Reestructurado"
 };
 
 interface PaymentFormValues {
@@ -130,21 +140,27 @@ const PaymentsPage = (): JSX.Element => {
     hasRole("ROUTE_MANAGER") || hasRole("ADMIN") || hasRole("SUPER_ADMIN");
   const isClientView = hasRole("CLIENT") && !canRegister;
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   const [selectedLoanId, setSelectedLoanId] = useState<string>("");
+  const [selectedLoanSnapshot, setSelectedLoanSnapshot] = useState<LoanItem | null>(null);
   const [loanSearchTerm, setLoanSearchTerm] = useState<string>("");
   const [isLoanSuggestOpen, setIsLoanSuggestOpen] = useState(false);
   const debouncedTerm = useDebouncedValue(loanSearchTerm, 250).trim();
   const effectiveTerm = debouncedTerm;
 
+  // Collectors search loans by client; clients just list their own loans.
   const loansQuery = useQuery({
-    queryKey: ["payments-loans-search", effectiveTerm],
+    queryKey: ["payments-loans-search", isClientView ? "__own__" : effectiveTerm],
     queryFn: async (): Promise<ListResponse<LoanItem>> => {
       const response = await api.get<ListResponse<LoanItem>>("/loans", {
-        params: { page: 1, limit: 20, q: effectiveTerm }
+        params: isClientView ? { page: 1, limit: 50 } : { page: 1, limit: 20, q: effectiveTerm }
       });
       return response.data;
     },
-    enabled: hasAuthHydrated && Boolean(user) && canRegister && effectiveTerm.length >= 1
+    enabled:
+      hasAuthHydrated && Boolean(user) && (isClientView || (canRegister && effectiveTerm.length >= 1))
   });
 
   const availableLoansForPayment = useMemo(() => {
@@ -152,11 +168,30 @@ const PaymentsPage = (): JSX.Element => {
     return loans.filter((loan) => loan.status !== "COMPLETED");
   }, [loansQuery.data]);
 
+  // Deep link from loan detail: /payments?loanId=... preselects that loan.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const fromUrl = new URLSearchParams(window.location.search).get("loanId");
+    if (!fromUrl) return;
+    setSelectedLoanId(fromUrl);
+    void api
+      .get<{ data: LoanItem }>(`/loans/${fromUrl}`)
+      .then((res) => {
+        setSelectedLoanSnapshot(res.data.data);
+        setLoanSearchTerm(res.data.data.clientName);
+      })
+      .catch(() => {
+        setSelectedLoanId("");
+      });
+  }, []);
+
+  // A collector must pick the loan explicitly: auto-selecting the first search hit made it
+  // easy to register cash against the wrong client. Clients default to their first loan.
   const effectiveLoanId = useMemo((): string => {
-    const selectedIsAvailable = availableLoansForPayment.some((l) => l.id === selectedLoanId);
-    if (selectedLoanId && selectedIsAvailable) return selectedLoanId;
-    return availableLoansForPayment[0]?.id ?? "";
-  }, [availableLoansForPayment, selectedLoanId]);
+    if (selectedLoanId) return selectedLoanId;
+    if (isClientView) return availableLoansForPayment[0]?.id ?? "";
+    return "";
+  }, [availableLoansForPayment, selectedLoanId, isClientView]);
 
   const scheduleQuery = useQuery({
     queryKey: ["payment-schedule", effectiveLoanId],
@@ -207,16 +242,9 @@ const PaymentsPage = (): JSX.Element => {
       });
       return response.data;
     },
-    enabled: hasAuthHydrated && Boolean(user) && isClientView && Boolean(effectiveLoanId)
+    // Clients: their history. Collectors: the "Últimos recaudos" panel of the selected loan.
+    enabled: hasAuthHydrated && Boolean(user) && Boolean(effectiveLoanId)
   });
-
-  if (!hasAuthHydrated) {
-    return (
-      <section className="rounded-xl border border-outline-variant/10 bg-surface-container-low p-6">
-        <p className="text-sm text-on-surface-variant">Cargando…</p>
-      </section>
-    );
-  }
 
   useEffect(() => {
     const d = paymentsQuery.data;
@@ -232,6 +260,7 @@ const PaymentsPage = (): JSX.Element => {
 
   useEffect(() => {
     setClientPayPage(1);
+    setSelectedInstallmentNumber("");
   }, [effectiveLoanId]);
 
   const form = useForm<PaymentFormValues>({
@@ -262,6 +291,7 @@ const PaymentsPage = (): JSX.Element => {
   }, [amountValue, allocationMax, scheduleForSelection]);
 
   const paymentIdempotencyKeyRef = useRef<string | null>(null);
+  const selectedClientNameRef = useRef<string>("-");
 
   const { mutateAsync, isPending } = useMutation({
     mutationFn: async (values: PaymentFormValues): Promise<void> => {
@@ -291,9 +321,14 @@ const PaymentsPage = (): JSX.Element => {
         { headers: { "X-Idempotency-Key": idemKey } }
       );
     },
-    onSuccess: async () => {
+    onError: (error) => {
+      toast.error("No se registró el pago", getErrorMessage(error));
+    },
+    onSuccess: async (_data, values) => {
       paymentIdempotencyKeyRef.current = null;
+      toast.success("Pago registrado", `${formatCOP(values.amount)} · ${selectedClientNameRef.current}`);
       form.reset({ amount: 0, allocation: "FULL", method: "CASH", notes: "" });
+      setSelectedInstallmentNumber("");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["payments-list"] }),
         queryClient.invalidateQueries({ queryKey: ["payments-loans"] }),
@@ -306,7 +341,30 @@ const PaymentsPage = (): JSX.Element => {
   });
 
   const onSubmit = async (values: PaymentFormValues): Promise<void> => {
-    await mutateAsync(values);
+    if (!scheduleForSelection) return;
+    const isPartial = values.amount < allocationMax;
+    const result = await confirm({
+      title: `¿Registrar ${formatCOP(values.amount)}?`,
+      description: (
+        <div className="space-y-1">
+          <p>
+            <span className="font-semibold text-on-surface">{selectedClientNameRef.current}</span> · cuota #
+            {scheduleForSelection.installmentNumber}
+          </p>
+          <p>
+            {allocationLabel(values.allocation)} · {values.method === "CASH" ? "Efectivo" : "Transferencia"}
+            {isPartial ? ` · quedará pendiente ${formatCOP(allocationMax - values.amount)}` : " · cubre el saldo"}
+          </p>
+        </div>
+      ),
+      confirmLabel: "Registrar pago"
+    });
+    if (!result.confirmed) return;
+    try {
+      await mutateAsync(values);
+    } catch {
+      // Feedback handled in onError; keep the form values so the operator can retry.
+    }
   };
 
   const canReverse = hasRole("SUPER_ADMIN") || hasRole("ADMIN");
@@ -322,10 +380,14 @@ const PaymentsPage = (): JSX.Element => {
   };
 
   const reversePaymentMutation = useMutation({
-    mutationFn: async (paymentId: string): Promise<void> => {
-      await api.post(`/payments/${paymentId}/reverse`, {});
+    mutationFn: async ({ paymentId, reason }: { paymentId: string; reason: string }): Promise<void> => {
+      await api.post(`/payments/${paymentId}/reverse`, { reason });
+    },
+    onError: (error) => {
+      toast.error("No se pudo anular el pago", getErrorMessage(error));
     },
     onSuccess: async () => {
+      toast.success("Pago anulado", "La cuota volvió a quedar con saldo pendiente.");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["payments-list"] }),
         queryClient.invalidateQueries({ queryKey: ["payments-by-loan", effectiveLoanId] }),
@@ -341,10 +403,15 @@ const PaymentsPage = (): JSX.Element => {
 
   const selectedLoan = useMemo((): LoanItem | null => {
     if (!effectiveLoanId) return null;
-    return availableLoansForPayment.find((l) => l.id === effectiveLoanId) ?? null;
-  }, [availableLoansForPayment, effectiveLoanId]);
+    return (
+      availableLoansForPayment.find((l) => l.id === effectiveLoanId) ??
+      (selectedLoanSnapshot?.id === effectiveLoanId ? selectedLoanSnapshot : null)
+    );
+  }, [availableLoansForPayment, effectiveLoanId, selectedLoanSnapshot]);
 
-  const selectedClientName = selectedLoan?.clientName ?? (selectedLoan ? "Cliente" : "-");
+  const selectedClientName = selectedLoan?.clientName ?? "-";
+  selectedClientNameRef.current = selectedClientName;
+
 
   const scheduleStats = useMemo(() => {
     const items = scheduleQuery.data?.data ?? [];
@@ -357,8 +424,16 @@ const PaymentsPage = (): JSX.Element => {
 
   const loanLastPayments = useMemo(() => {
     const items = clientPaymentsQuery.data?.data ?? [];
-    return items.slice(0, 2);
+    return items.slice(0, 3);
   }, [clientPaymentsQuery.data]);
+
+  if (!hasAuthHydrated) {
+    return (
+      <section className="rounded-xl border border-outline-variant/10 bg-surface-container-low p-6">
+        <p className="text-sm text-on-surface-variant">Cargando…</p>
+      </section>
+    );
+  }
 
   return (
     <section className="min-w-0">
@@ -409,7 +484,7 @@ const PaymentsPage = (): JSX.Element => {
               >
                 {availableLoansForPayment.map((loan, index) => (
                   <option key={loan.id} value={loan.id}>
-                    {index + 1} • {formatCOP(loan.totalAmount)} ({loan.status})
+                    Préstamo {index + 1} • {formatCOP(loan.totalAmount)} • {loanStatusLabel[loan.status]}
                   </option>
                 ))}
               </select>
@@ -508,7 +583,13 @@ const PaymentsPage = (): JSX.Element => {
                     onChange={(e) => {
                       setLoanSearchTerm(e.target.value);
                       setIsLoanSuggestOpen(true);
+                      if (selectedLoanId) {
+                        setSelectedLoanId("");
+                        setSelectedLoanSnapshot(null);
+                      }
                     }}
+                    aria-autocomplete="list"
+                    aria-expanded={isLoanSuggestOpen}
                     onFocus={() => setIsLoanSuggestOpen(true)}
                     onBlur={() => setIsLoanSuggestOpen(false)}
                     onKeyDown={(e) => {
@@ -538,18 +619,26 @@ const PaymentsPage = (): JSX.Element => {
                               type="button"
                               onClick={() => {
                                 setSelectedLoanId(loan.id);
+                                setSelectedLoanSnapshot(loan);
                                 setLoanSearchTerm(loan.clientName);
                                 setIsLoanSuggestOpen(false);
                               }}
                               className={[
-                                "flex w-full items-center justify-between border-b border-outline-variant/10 px-4 py-3 text-left text-sm last:border-b-0",
+                                "flex w-full items-center justify-between gap-3 border-b border-outline-variant/10 px-4 py-3 text-left text-sm transition-colors last:border-b-0",
                                 isActive
                                   ? "bg-primary/10 text-primary"
-                                  : "text-on-surface hover:bg-surface-container-highest/40"
+                                  : "text-on-surface hover:bg-primary/5 hover:text-primary focus-visible:bg-primary/5"
                               ].join(" ")}
                             >
-                              <span className="font-semibold">{loan.clientName}</span>
-                              <span className="text-xs text-on-surface-variant">{formatCOP(loan.totalAmount)}</span>
+                              <span className="min-w-0">
+                                <span className="block truncate font-semibold">{loan.clientName}</span>
+                                <span className="block text-[11px] text-on-surface-variant">
+                                  {loanStatusLabel[loan.status]} · #{loan.id.slice(-6).toUpperCase()}
+                                </span>
+                              </span>
+                              <span className="shrink-0 text-xs font-semibold tabular-nums text-on-surface-variant">
+                                {formatCOP(loan.totalAmount)}
+                              </span>
                             </button>
                           );
                         })
@@ -558,8 +647,28 @@ const PaymentsPage = (): JSX.Element => {
                   ) : null}
                 </div>
 
-                {availableLoansForPayment.length === 0 ? (
-                  <p className="text-sm text-on-surface-variant">No hay préstamos activos para registrar pagos.</p>
+                {!effectiveLoanId ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-dashed border-white/10 bg-surface-container-lowest/50 p-4 text-sm text-on-surface-variant">
+                    <span className="material-symbols-outlined text-primary" aria-hidden>
+                      person_search
+                    </span>
+                    Busca al cliente por nombre o documento y elige su préstamo para ver las cuotas pendientes.
+                  </div>
+                ) : selectedLoan ? (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-on-surface">{selectedLoan.clientName}</p>
+                      <p className="text-xs text-on-surface-variant">
+                        {loanStatusLabel[selectedLoan.status]} · Total {formatCOP(selectedLoan.totalAmount)}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/loans/${selectedLoan.id}`}
+                      className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-primary hover:bg-primary/10"
+                    >
+                      Ver préstamo
+                    </Link>
+                  </div>
                 ) : null}
 
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -577,6 +686,7 @@ const PaymentsPage = (): JSX.Element => {
                         <option key={item.installmentNumber} value={item.installmentNumber}>
                           #{item.installmentNumber} • {formatBogotaDateFromString(item.dueDate)} •{" "}
                           {formatCOP(item.pendingAmount)}
+                          {item.status === "OVERDUE" ? " • vencida" : item.status === "PARTIAL" ? " • parcial" : ""}
                         </option>
                       ))}
                     </select>
@@ -609,21 +719,20 @@ const PaymentsPage = (): JSX.Element => {
                 {scheduleForSelection ? (
                   <div
                     className={[
-                      "rounded-xl border-l-4 p-5",
-                      scheduleForSelection.status === "OVERDUE"
-                        ? "border-error bg-surface-container-highest"
-                        : scheduleForSelection.status === "PARTIAL"
-                          ? "border-tertiary bg-surface-container-highest"
-                          : "border-tertiary bg-surface-container-highest"
+                      "rounded-xl border-l-4 bg-surface-container-highest p-5",
+                      scheduleStatusMeta[scheduleForSelection.status].border
                     ].join(" ")}
                   >
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-tertiary" aria-hidden>
-                          i
-                        </span>
-                        <span className="text-xs font-bold uppercase tracking-wider text-tertiary">
-                          Estado: {scheduleForSelection.status}
+                        <span
+                          className={`h-2 w-2 rounded-full bg-current ${scheduleStatusMeta[scheduleForSelection.status].tone}`}
+                          aria-hidden
+                        />
+                        <span
+                          className={`text-xs font-bold uppercase tracking-wider ${scheduleStatusMeta[scheduleForSelection.status].tone}`}
+                        >
+                          {scheduleStatusMeta[scheduleForSelection.status].label}
                         </span>
                       </div>
                       <span className="text-xs font-medium text-on-surface-variant">
@@ -694,9 +803,12 @@ const PaymentsPage = (): JSX.Element => {
                       <button
                         type="button"
                         onClick={() => form.setValue("amount", allocationMax, { shouldValidate: true, shouldDirty: true })}
-                        className="px-1 text-xs font-medium text-primary hover:underline"
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-primary transition-colors hover:bg-primary/10"
                       >
-                        Usar máximo disponible: {formatCOP(allocationMax)}
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden>
+                          bolt
+                        </span>
+                        Cobrar saldo completo: {formatCOP(allocationMax)}
                       </button>
                     ) : null}
                   </div>
@@ -712,7 +824,9 @@ const PaymentsPage = (): JSX.Element => {
                       <input
                         type="number"
                         step={1}
-                        className="w-full rounded-xl border-2 border-transparent bg-surface-container-lowest py-6 pl-12 pr-6 text-4xl font-extrabold text-primary outline-none placeholder:text-surface-container-highest focus:border-primary"
+                        min={1}
+                        inputMode="numeric"
+                        className="w-full rounded-xl border-2 border-transparent bg-surface-container-lowest py-6 pl-12 pr-6 text-4xl font-extrabold tabular-nums text-primary outline-none transition-colors placeholder:text-surface-container-highest hover:border-primary/20 focus:border-primary"
                         placeholder="0"
                         {...form.register("amount", { valueAsNumber: true })}
                       />
@@ -747,20 +861,23 @@ const PaymentsPage = (): JSX.Element => {
                   </div>
 
                   <div className="space-y-4 pt-2">
-                    <button
+                    <Button
                       type="submit"
+                      size="lg"
+                      fullWidth
+                      loading={isPending}
+                      loadingText="Registrando…"
                       disabled={
-                        isPending ||
                         !effectiveLoanId ||
                         !scheduleForSelection ||
                         availableSchedules.length === 0 ||
                         exceedsAllocation ||
                         !form.formState.isValid
                       }
-                      className="w-full rounded-xl bg-gradient-to-r from-primary to-primary-container py-5 text-lg font-black tracking-tight text-on-primary shadow-[0_20px_40px_rgba(105,246,184,0.15)] transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
+                      className="py-5 text-lg font-black tracking-tight"
                     >
-                      {isPending ? "Registrando..." : "Registrar pago"}
-                    </button>
+                      Registrar pago
+                    </Button>
                     {availableSchedules.length > 0 &&
                     effectiveLoanId &&
                     scheduleForSelection &&
@@ -813,10 +930,11 @@ const PaymentsPage = (): JSX.Element => {
 
               <div className="rounded-xl border border-outline-variant/10 bg-surface-container-low p-6">
                 <h4 className="mb-4 text-sm font-bold text-on-surface">Últimos recaudos</h4>
-                {clientPaymentsQuery.isFetching ? (
-                  <p className="text-sm text-on-surface-variant">Cargando...</p>
-                ) : null}
-                {loanLastPayments.length === 0 ? (
+                {!effectiveLoanId ? (
+                  <p className="text-sm text-on-surface-variant">Selecciona un préstamo para ver sus recaudos.</p>
+                ) : clientPaymentsQuery.isLoading ? (
+                  <p className="text-sm text-on-surface-variant">Cargando…</p>
+                ) : loanLastPayments.length === 0 ? (
                   <p className="text-sm text-on-surface-variant">Aún no hay recaudos para este préstamo.</p>
                 ) : (
                   <div className="space-y-4">
@@ -829,7 +947,9 @@ const PaymentsPage = (): JSX.Element => {
                             </span>
                           </div>
                           <div>
-                            <p className="text-xs font-bold text-on-surface">Pago</p>
+                            <p className="text-xs font-bold text-on-surface">
+                              {p.status === "REVERSED" ? "Pago anulado" : allocationLabel(p.allocation)}
+                            </p>
                             <p className="text-[10px] text-on-surface-variant">{formatBogotaDateFromString(p.createdAt)}</p>
                           </div>
                         </div>
@@ -849,7 +969,7 @@ const PaymentsPage = (): JSX.Element => {
             {canReverse ? (
               <p className="mt-2 text-xs text-on-surface-variant">
                 Los pagos en estado <span className="font-semibold text-on-surface">Activo</span> muestran{" "}
-                <span className="font-semibold text-on-surface">Reversar</span>. En pantallas estrechas, desplázate
+                <span className="font-semibold text-on-surface">Anular</span>. En pantallas estrechas, desplázate
                 horizontalmente sobre la tabla.
               </p>
             ) : null}
@@ -909,7 +1029,18 @@ const PaymentsPage = (): JSX.Element => {
                               {p.method === "CASH" ? "Efectivo" : "Transferencia"}
                             </td>
                             <td data-label="Estado" className="px-3 py-3 text-sm text-on-surface-variant">
-                              {p.status === "REVERSED" ? "Anulado" : "Activo"}
+                              {p.status === "REVERSED" ? (
+                                <span
+                                  className="inline-flex items-center rounded-full bg-error/10 px-2 py-0.5 text-xs font-bold text-error"
+                                  title={p.reversalReason ?? undefined}
+                                >
+                                  Anulado
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
+                                  Activo
+                                </span>
+                              )}
                             </td>
                             <td data-label="Nota" className="px-3 py-3 text-sm text-on-surface-variant">{p.notes ?? "-"}</td>
                             <td
@@ -918,17 +1049,28 @@ const PaymentsPage = (): JSX.Element => {
                               className="sticky right-0 z-[1] min-w-[7rem] border-l border-outline-variant/10 bg-surface-container-low px-3 py-3 text-right shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.45)]"
                             >
                               {canReverse && paymentRowCanReverse(p) ? (
-                                <button
-                                  type="button"
-                                  className="rounded-xl border border-error px-3 py-1 text-sm font-semibold text-error hover:bg-error/10"
+                                <Button
+                                  variant="danger-ghost"
+                                  size="sm"
+                                  loading={
+                                    reversePaymentMutation.isPending &&
+                                    reversePaymentMutation.variables?.paymentId === p.id
+                                  }
                                   onClick={async () => {
-                                    const confirmed = window.confirm("¿Deseas anular/reversar este pago?");
-                                    if (!confirmed) return;
-                                    await reversePaymentMutation.mutateAsync(p.id);
+                                    const result = await confirm({
+                                      title: `¿Anular el pago de ${formatCOP(p.amount)}?`,
+                                      description: `${p.clientName} · ${formatBogotaDateFromString(p.createdAt)}. El valor vuelve a quedar pendiente en la cuota. Esta acción queda registrada en auditoría.`,
+                                      confirmLabel: "Anular pago",
+                                      tone: "danger",
+                                      reasonLabel: "Motivo de la anulación",
+                                      reasonRequired: true
+                                    });
+                                    if (!result.confirmed) return;
+                                    reversePaymentMutation.mutate({ paymentId: p.id, reason: result.reason });
                                   }}
                                 >
-                                  Reversar
-                                </button>
+                                  Anular
+                                </Button>
                               ) : (
                                 <span className="text-xs text-on-surface-variant">-</span>
                               )}

@@ -1,4 +1,5 @@
 // backend/src/modules/notifications/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { PushSubscription as PrismaPushSubscription } from "@prisma/client";
 import webpush from "web-push";
 import type { SubscribeInput } from "./schema.js";
@@ -53,7 +54,7 @@ const isScheduleOverdue = (scheduleDue: Date, now: Date): boolean => {
 const addDaysYmd = (ymd: string, deltaDays: number): string => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
   if (!m) {
-    throw new Error("Invalid date format. Use YYYY-MM-DD.");
+    throw new BusinessError("Invalid date format. Use YYYY-MM-DD.");
   }
   const y = Number(m[1]);
   const mo = Number(m[2]);

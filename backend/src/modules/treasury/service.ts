@@ -1,4 +1,5 @@
 // backend/src/modules/treasury/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { Frequency, LiquidationReviewStatus, Prisma } from "@prisma/client";
 import { bogotaDayBoundsUtc, getBogotaTodayYmd } from "../../shared/bogota-day.js";
 import { prisma } from "../../shared/prisma.js";
@@ -21,7 +22,7 @@ export const assertManagerInBusinessScope = async (
     select: { businessId: true }
   });
   if (!actorBusinessId || !manager || manager.businessId !== actorBusinessId) {
-    throw new Error("You do not have access to this manager.");
+    throw new BusinessError("You do not have access to this manager.");
   }
 };
 
@@ -108,7 +109,7 @@ const ensureRouteAccess = async (
   });
 
   if (!route) {
-    throw new Error("Route not found.");
+    throw new BusinessError("Route not found.");
   }
 
   const isSuper = actorRoles.includes("SUPER_ADMIN");
@@ -117,10 +118,10 @@ const ensureRouteAccess = async (
 
   if (isAdmin) {
     if (!actorBusinessId || route.businessId !== actorBusinessId) {
-      throw new Error("You do not have access to this route.");
+      throw new BusinessError("You do not have access to this route.");
     }
   } else if (!isSuper && !isOwnerManager) {
-    throw new Error("You do not have access to this route.");
+    throw new BusinessError("You do not have access to this route.");
   }
 
   return route;
@@ -204,13 +205,13 @@ const buildLiquidationBase = async (managerId: string): Promise<LiquidationView>
   });
 
   if (routes.length === 0) {
-    throw new Error("Manager route not found.");
+    throw new BusinessError("Manager route not found.");
   }
 
   const routeIds = routes.map((r) => r.id);
   const firstRoute = routes[0];
   if (!firstRoute) {
-    throw new Error("Manager routes lookup failed.");
+    throw new BusinessError("Manager routes lookup failed.");
   }
 
   const [creditsAgg, debitsAgg, paymentsAgg, activePortfolioAgg] = await Promise.all([
@@ -301,7 +302,7 @@ export const getManagerLiquidationDetail = async (
   });
 
   if (routes.length === 0) {
-    throw new Error("Manager route not found.");
+    throw new BusinessError("Manager route not found.");
   }
 
   const routeIds = routes.map((r) => r.id);
@@ -580,7 +581,7 @@ export const submitLiquidationReview = async (
 ): Promise<LiquidationReviewRowView> => {
   const routeCount = await prisma.route.count({ where: { managerId } });
   if (routeCount === 0) {
-    throw new Error("You have no assigned routes.");
+    throw new BusinessError("You have no assigned routes.");
   }
 
   const existing = await prisma.liquidationReview.findUnique({
@@ -593,7 +594,7 @@ export const submitLiquidationReview = async (
   });
 
   if (existing?.status === "APPROVED") {
-    throw new Error("Liquidation for this date is already approved.");
+    throw new BusinessError("Liquidation for this date is already approved.");
   }
 
   const safeManagerNote = sanitizePlainText(managerNote);
@@ -655,10 +656,10 @@ export const approveLiquidationReview = async (
   });
 
   if (!existing) {
-    throw new Error("No liquidation submission found for this manager and date.");
+    throw new BusinessError("No liquidation submission found for this manager and date.");
   }
   if (existing.status !== "SUBMITTED") {
-    throw new Error("Only a submitted liquidation can be approved.");
+    throw new BusinessError("Only a submitted liquidation can be approved.");
   }
 
   const safeReviewNote = sanitizePlainText(reviewNote);
@@ -696,15 +697,15 @@ export const rejectLiquidationReview = async (
   });
 
   if (!existing) {
-    throw new Error("No liquidation submission found for this manager and date.");
+    throw new BusinessError("No liquidation submission found for this manager and date.");
   }
   if (existing.status !== "SUBMITTED") {
-    throw new Error("Only a submitted liquidation can be rejected.");
+    throw new BusinessError("Only a submitted liquidation can be rejected.");
   }
 
   const safeReason = sanitizePlainText(reason);
   if (!safeReason || safeReason.length < 3) {
-    throw new Error("Invalid rejection reason.");
+    throw new BusinessError("Invalid rejection reason.");
   }
 
   await prisma.liquidationReview.update({

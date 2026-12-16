@@ -8,29 +8,29 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  name          String
-  email         String?   @unique
-  phone         String?
-  address       String?
-  description   String?
-  documentId    String?   @unique
-  passwordHash  String?
-  isActive      Boolean   @default(true)
-  businessId    String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id           String   @id @default(cuid())
+  name         String
+  email        String?  @unique
+  phone        String?
+  address      String?
+  description  String?
+  documentId   String?  @unique
+  passwordHash String?
+  isActive     Boolean  @default(true)
+  businessId   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  business      Business? @relation(fields: [businessId], references: [id])
-  roles         UserRole[]
-  managedRoute  Route[]        @relation("RouteManager")
-  clientLoans   Loan[]         @relation("ClientLoans")
-  managedLoans  Loan[]         @relation("ManagerLoans")
-  payments      Payment[]
-  pushSubs      PushSubscription[]
+  business                     Business?           @relation(fields: [businessId], references: [id])
+  roles                        UserRole[]
+  managedRoute                 Route[]             @relation("RouteManager")
+  clientLoans                  Loan[]              @relation("ClientLoans")
+  managedLoans                 Loan[]              @relation("ManagerLoans")
+  payments                     Payment[]
+  pushSubs                     PushSubscription[]
   liquidationReviewsAsManager  LiquidationReview[] @relation("LiquidationReviewManager")
   liquidationReviewsAsReviewer LiquidationReview[] @relation("LiquidationReviewReviewer")
-  auditLogs     AuditLog[]
+  auditLogs                    AuditLog[]
 }
 
 model Role {
@@ -47,36 +47,37 @@ enum RoleName {
 }
 
 model UserRole {
-  userId    String
-  roleId    String
-  user      User   @relation(fields: [userId], references: [id])
-  role      Role   @relation(fields: [roleId], references: [id])
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id])
+  role   Role   @relation(fields: [roleId], references: [id])
+
   @@id([userId, roleId])
 }
 
 model Business {
-  id        String   @id @default(cuid())
-  name      String
+  id              String    @id @default(cuid())
+  name            String
   licenseStartsAt DateTime?
   licenseEndsAt   DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   users  User[]
   routes Route[]
 }
 
 model Route {
-  id          String   @id @default(cuid())
-  name        String
-  managerId   String
-  businessId  String?
-  balance     Decimal  @default(0) @db.Decimal(12,2)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(cuid())
+  name       String
+  managerId  String
+  businessId String?
+  balance    Decimal  @default(0) @db.Decimal(12, 2)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  manager     User     @relation("RouteManager", fields: [managerId], references: [id])
-  business    Business? @relation(fields: [businessId], references: [id])
+  manager     User                @relation("RouteManager", fields: [managerId], references: [id])
+  business    Business?           @relation(fields: [businessId], references: [id])
   clients     RouteClient[]
   loans       Loan[]
   balanceLogs ManagerBalanceLog[]
@@ -104,36 +105,38 @@ enum AppModule {
 }
 
 model RouteClient {
-  routeId   String
-  clientId  String
-  route     Route  @relation(fields: [routeId], references: [id])
+  routeId  String
+  clientId String
+  route    Route  @relation(fields: [routeId], references: [id])
+
   @@id([routeId, clientId])
 }
 
 model Loan {
-  id                String      @id @default(cuid())
+  id                String     @id @default(cuid())
   routeId           String
   clientId          String
   managerId         String
-  principal         Decimal     @db.Decimal(12,2)
-  interestRate      Decimal     @db.Decimal(5,4)
+  principal         Decimal    @db.Decimal(12, 2)
+  interestRate      Decimal    @db.Decimal(5, 4)
   termDays          Int
   frequency         Frequency
   installmentCount  Int
-  installmentAmount Decimal     @db.Decimal(12,2)
-  totalAmount       Decimal     @db.Decimal(12,2)
-  totalInterest     Decimal     @db.Decimal(12,2)
-  status            LoanStatus  @default(ACTIVE)
+  installmentAmount Decimal    @db.Decimal(12, 2)
+  totalAmount       Decimal    @db.Decimal(12, 2)
+  totalInterest     Decimal    @db.Decimal(12, 2)
+  status            LoanStatus @default(ACTIVE)
   startDate         DateTime
   endDate           DateTime
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
 
-  route             Route       @relation(fields: [routeId], references: [id])
-  client            User        @relation("ClientLoans", fields: [clientId], references: [id])
-  manager           User        @relation("ManagerLoans", fields: [managerId], references: [id])
-  schedule          PaymentSchedule[]
-  payments          Payment[]
+  route       Route             @relation(fields: [routeId], references: [id])
+  client      User              @relation("ClientLoans", fields: [clientId], references: [id])
+  manager     User              @relation("ManagerLoans", fields: [managerId], references: [id])
+  schedule    PaymentSchedule[]
+  payments    Payment[]
+  lateCharges LateCharge[]
 }
 
 enum Frequency {
@@ -151,27 +154,28 @@ enum LoanStatus {
 }
 
 model PaymentSchedule {
-  id                 String          @id @default(cuid())
-  loanId             String
-  installmentNumber  Int
-  dueDate            DateTime
-  amount             Decimal         @db.Decimal(12,2)
+  id                  String         @id @default(cuid())
+  loanId              String
+  installmentNumber   Int
+  dueDate             DateTime
+  amount              Decimal        @db.Decimal(12, 2)
   // Capital + baked-in interest split of `amount` (principalPortion + interestPortion == amount).
-  principalPortion   Decimal         @default(0) @db.Decimal(12,2)
-  interestPortion    Decimal         @default(0) @db.Decimal(12,2)
-  interestApplied    Boolean         @default(false)
-  interestAmount     Decimal         @default(0) @db.Decimal(12,2)
-  interestAppliedAt  DateTime?
+  principalPortion    Decimal        @default(0) @db.Decimal(12, 2)
+  interestPortion     Decimal        @default(0) @db.Decimal(12, 2)
+  interestApplied     Boolean        @default(false)
+  interestAmount      Decimal        @default(0) @db.Decimal(12, 2)
+  interestAppliedAt   DateTime?
   interestAppliedById String?
-  paidAmount         Decimal         @default(0) @db.Decimal(12,2)
+  paidAmount          Decimal        @default(0) @db.Decimal(12, 2)
   // How much has been paid toward each bucket (paidCapital + paidInterest == paidAmount).
-  paidCapital        Decimal         @default(0) @db.Decimal(12,2)
-  paidInterest       Decimal         @default(0) @db.Decimal(12,2)
-  status             ScheduleStatus  @default(PENDING)
-  paidAt             DateTime?
-  
-  loan               Loan            @relation(fields: [loanId], references: [id])
-  payments           Payment[]
+  paidCapital         Decimal        @default(0) @db.Decimal(12, 2)
+  paidInterest        Decimal        @default(0) @db.Decimal(12, 2)
+  status              ScheduleStatus @default(PENDING)
+  paidAt              DateTime?
+
+  loan        Loan         @relation(fields: [loanId], references: [id])
+  payments    Payment[]
+  lateCharges LateCharge[]
 }
 
 enum ScheduleStatus {
@@ -182,26 +186,62 @@ enum ScheduleStatus {
 }
 
 model Payment {
-  id             String          @id @default(cuid())
+  id             String             @id @default(cuid())
   loanId         String
   scheduleId     String?
-  amount         Decimal         @db.Decimal(12,2)
+  amount         Decimal            @db.Decimal(12, 2)
   // Portion of this payment applied to each bucket (capitalPaid + interestPaid == amount).
-  capitalPaid    Decimal         @default(0) @db.Decimal(12,2)
-  interestPaid   Decimal         @default(0) @db.Decimal(12,2)
+  capitalPaid    Decimal            @default(0) @db.Decimal(12, 2)
+  interestPaid   Decimal            @default(0) @db.Decimal(12, 2)
   allocation     PaymentAllocation?
-  method         PaymentMethod   @default(CASH)
-  status         PaymentStatus   @default(ACTIVE)
+  method         PaymentMethod      @default(CASH)
+  status         PaymentStatus      @default(ACTIVE)
   registeredById String
   notes          String?
   reversedAt     DateTime?
   reversedById   String?
   reversalReason String?
-  createdAt      DateTime        @default(now())
+  createdAt      DateTime           @default(now())
 
-  loan           Loan            @relation(fields: [loanId], references: [id])
-  schedule       PaymentSchedule? @relation(fields: [scheduleId], references: [id])
-  registeredBy   User            @relation(fields: [registeredById], references: [id])
+  loan         Loan             @relation(fields: [loanId], references: [id])
+  schedule     PaymentSchedule? @relation(fields: [scheduleId], references: [id])
+  registeredBy User             @relation(fields: [registeredById], references: [id])
+}
+
+/// Extra interest charged for late payment. PaymentSchedule.interestAmount is the
+/// denormalized sum of ACTIVE charges on that installment (used by payment buckets).
+model LateCharge {
+  id             String           @id @default(cuid())
+  loanId         String
+  scheduleId     String
+  type           LateChargeType
+  /// TERM_OVERDUE: 1 = first 30-day period after the loan end date, 2 = second, ...
+  periodNumber   Int?
+  amount         Decimal          @db.Decimal(12, 2)
+  status         LateChargeStatus @default(ACTIVE)
+  appliedById    String?
+  appliedAt      DateTime         @default(now())
+  reversedAt     DateTime?
+  reversedById   String?
+  reversalReason String?
+
+  loan     Loan            @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  schedule PaymentSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([loanId])
+  @@index([scheduleId])
+}
+
+enum LateChargeType {
+  /// One overdue installment (not the last): that installment's interest share.
+  INSTALLMENT_LATE
+  /// Loan past its end date with balance: one full round of loan interest per 30-day period.
+  TERM_OVERDUE
+}
+
+enum LateChargeStatus {
+  ACTIVE
+  REVERSED
 }
 
 enum PaymentAllocation {
@@ -223,13 +263,13 @@ enum PaymentStatus {
 model ManagerBalanceLog {
   id          String      @id @default(cuid())
   routeId     String
-  amount      Decimal     @db.Decimal(12,2)
+  amount      Decimal     @db.Decimal(12, 2)
   type        BalanceType
   reference   String?
   createdById String
   createdAt   DateTime    @default(now())
 
-  route       Route       @relation(fields: [routeId], references: [id])
+  route Route @relation(fields: [routeId], references: [id])
 }
 
 enum BalanceType {
@@ -245,18 +285,18 @@ enum LiquidationReviewStatus {
 
 // Daily liquidation sent by ROUTE_MANAGER for admin approval (businessDate = YYYY-MM-DD in America/Bogota).
 model LiquidationReview {
-  id             String                   @id @default(cuid())
-  managerId      String
-  businessDate   String
-  status         LiquidationReviewStatus
-  managerNote    String?
-  submittedAt    DateTime                 @default(now())
-  reviewedAt     DateTime?
-  reviewedById   String?
-  reviewNote     String?
+  id           String                  @id @default(cuid())
+  managerId    String
+  businessDate String
+  status       LiquidationReviewStatus
+  managerNote  String?
+  submittedAt  DateTime                @default(now())
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewNote   String?
 
-  manager        User                     @relation("LiquidationReviewManager", fields: [managerId], references: [id])
-  reviewedBy     User?                    @relation("LiquidationReviewReviewer", fields: [reviewedById], references: [id])
+  manager    User  @relation("LiquidationReviewManager", fields: [managerId], references: [id])
+  reviewedBy User? @relation("LiquidationReviewReviewer", fields: [reviewedById], references: [id])
 
   @@unique([managerId, businessDate])
 }
@@ -269,7 +309,7 @@ model PushSubscription {
   auth      String
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id])
 }
 
 model RefreshToken {

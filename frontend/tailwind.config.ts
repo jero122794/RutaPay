@@ -55,6 +55,8 @@ const config: Config = {
         "surface-dim": "#05080f",
         "surface-bright": "#22272f",
         "primary-container": "#06b77f",
+        // Hover shade for solid primary buttons (was referenced but undefined → no hover feedback)
+        "primary-dim": "#4fe0a5",
         // Text on solid mint / primary-gradient buttons (contrast: black on green)
         "on-primary": "#000000",
         "secondary-container": "#005ac2",
@@ -62,6 +64,7 @@ const config: Config = {
         "tertiary-container": "#f8a010",
         secondary: "#699cff",
         error: "#ff716c",
+        "error-dim": "#f0524d",
         "error-container": "#9f0519",
         outline: "#6b7280",
         "outline-variant": "#33363e",

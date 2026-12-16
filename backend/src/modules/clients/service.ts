@@ -1,4 +1,5 @@
 // backend/src/modules/clients/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import bcrypt from "bcryptjs";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
 import { slicePage } from "../../shared/pagination.schema.js";
@@ -38,7 +39,7 @@ const toClientViewById = async (clientId: string): Promise<ClientView> => {
   });
 
   if (!client || !routeClient) {
-    throw new Error("Client not found.");
+    throw new BusinessError("Client not found.");
   }
 
   const managerUser = await prisma.user.findUnique({
@@ -47,7 +48,7 @@ const toClientViewById = async (clientId: string): Promise<ClientView> => {
   });
 
   if (!managerUser) {
-    throw new Error("Route manager not found.");
+    throw new BusinessError("Route manager not found.");
   }
 
   return {
@@ -80,7 +81,7 @@ const ensureRouteManagerAccess = async (
   });
 
   if (!route) {
-    throw new Error("Route not found.");
+    throw new BusinessError("Route not found.");
   }
 
   const isSuper = actorRoles.includes("SUPER_ADMIN");
@@ -92,14 +93,14 @@ const ensureRouteManagerAccess = async (
 
   if (isAdmin) {
     if (!actorBusinessId || route.businessId !== actorBusinessId) {
-      throw new Error("You do not have access to this route.");
+      throw new BusinessError("You do not have access to this route.");
     }
     return;
   }
 
   const isOwnerManager = actorRoles.includes("ROUTE_MANAGER") && route.managerId === actorId;
   if (!isOwnerManager) {
-    throw new Error("You do not have access to this route.");
+    throw new BusinessError("You do not have access to this route.");
   }
 };
 
@@ -237,7 +238,7 @@ export const createClient = async (
     where: { id: input.routeId }
   });
   if (!route) {
-    throw new Error("Route not found.");
+    throw new BusinessError("Route not found.");
   }
 
   const emailNormalized = input.email?.trim() ? input.email.trim().toLowerCase() : null;
@@ -245,14 +246,14 @@ export const createClient = async (
   if (emailNormalized) {
     const existingByEmail = await prisma.user.findUnique({ where: { email: emailNormalized } });
     if (existingByEmail) {
-      throw new Error("Email already exists.");
+      throw new BusinessError("Email already exists.");
     }
   }
   const existingDocument = await prisma.user.findFirst({
     where: { documentId: input.documentId }
   });
   if (existingDocument) {
-    throw new Error("Document already exists.");
+    throw new BusinessError("Document already exists.");
   }
 
   const clientRole = await prisma.role.findUnique({
@@ -260,7 +261,7 @@ export const createClient = async (
   });
 
   if (!clientRole) {
-    throw new Error("CLIENT role does not exist.");
+    throw new BusinessError("CLIENT role does not exist.");
   }
 
   let address: string | null = null;
@@ -327,10 +328,10 @@ export const getClientById = async (
       select: { businessId: true }
     });
     if (!actorBusinessId || !route || route.businessId !== actorBusinessId) {
-      throw new Error("You do not have access to this client.");
+      throw new BusinessError("You do not have access to this client.");
     }
   } else if (!isSuper && !isOwnerManager) {
-    throw new Error("You do not have access to this client.");
+    throw new BusinessError("You do not have access to this client.");
   }
 
   return client;
@@ -356,7 +357,7 @@ export const updateClient = async (
         select: { id: true }
       });
       if (existingEmailOwner) {
-        throw new Error("Email already exists.");
+        throw new BusinessError("Email already exists.");
       }
     }
   }
@@ -370,7 +371,7 @@ export const updateClient = async (
       select: { id: true }
     });
     if (existingDocumentOwner) {
-      throw new Error("Document already exists.");
+      throw new BusinessError("Document already exists.");
     }
   }
 

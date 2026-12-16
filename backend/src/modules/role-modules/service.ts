@@ -1,4 +1,5 @@
 // backend/src/modules/role-modules/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { AppModule, RoleName } from "@prisma/client";
 import { prisma } from "../../shared/prisma.js";
 import { ALL_APP_MODULES } from "../../shared/role-modules.js";
@@ -28,12 +29,12 @@ export const replaceRoleModuleGrants = async (input: PutRoleModulesInput): Promi
   for (const roleName of ROLE_NAMES) {
     const modules = grants[roleName];
     if (!Array.isArray(modules)) {
-      throw new Error(`Missing grants for role ${roleName}.`);
+      throw new BusinessError(`Missing grants for role ${roleName}.`);
     }
     const seen = new Set<string>();
     for (const mod of modules) {
       if (!MODULE_SET.has(mod)) {
-        throw new Error(`Invalid module: ${mod}`);
+        throw new BusinessError(`Invalid module: ${mod}`);
       }
       if (seen.has(mod)) {
         continue;

@@ -4,7 +4,9 @@ import { prisma } from "../shared/prisma.js";
 import { sendPushToUser } from "../modules/notifications/service.js";
 import { bogotaDayBoundsUtc, getBogotaTodayYmd } from "../shared/bogota-day.js";
 
-const formatDay = (d: Date): string => d.toISOString().slice(0, 10);
+// Bogotá calendar day (dueDate is stored as 05:00 UTC, so the UTC date matches; keep it explicit).
+const formatDay = (d: Date): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
 const addDaysYmd = (ymd: string, deltaDays: number): string => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
@@ -55,7 +57,7 @@ export const registerUpcomingJobs = (): void => {
         ]);
       })
     );
-  });
+  }, { timezone: "America/Bogota" });
 
   cron.schedule("0 8 * * *", async (): Promise<void> => {
     const now = new Date();
@@ -88,7 +90,7 @@ export const registerUpcomingJobs = (): void => {
         });
       })
     );
-  });
+  }, { timezone: "America/Bogota" });
 
   cron.schedule("0 9 * * *", async (): Promise<void> => {
     const routes = await prisma.route.findMany({
@@ -121,6 +123,6 @@ export const registerUpcomingJobs = (): void => {
     });
 
     await Promise.all(lowBalancePromises);
-  });
+  }, { timezone: "America/Bogota" });
 };
 

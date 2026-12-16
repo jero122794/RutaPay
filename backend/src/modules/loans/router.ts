@@ -7,6 +7,9 @@ import { roleGuard } from "../../middleware/role.middleware.js";
 import {
   calculateLoanController,
   applyScheduleInterestController,
+  applyTermChargeController,
+  getLateChargesController,
+  reverseLateChargeController,
   createLoanController,
   deleteLoanController,
   getLoanByIdController,
@@ -105,6 +108,42 @@ export const loansRouter = async (app: FastifyInstance): Promise<void> => {
       ]
     },
     applyScheduleInterestController
+  );
+  app.get(
+    "/:id/late-charges",
+    {
+      preHandler: [
+        authGuard,
+        roleGuard(["SUPER_ADMIN", "ADMIN", "ROUTE_MANAGER", "CLIENT"]),
+        moduleGuard("LOANS"),
+        verifyLoanOwnershipParam("id")
+      ]
+    },
+    getLateChargesController
+  );
+  app.post(
+    "/:id/late-charges/term",
+    {
+      preHandler: [
+        authGuard,
+        roleGuard(["ADMIN", "SUPER_ADMIN", "ROUTE_MANAGER"]),
+        moduleGuard("LOANS"),
+        verifyLoanOwnershipParam("id")
+      ]
+    },
+    applyTermChargeController
+  );
+  app.post(
+    "/:id/late-charges/:chargeId/reverse",
+    {
+      preHandler: [
+        authGuard,
+        roleGuard(["ADMIN", "SUPER_ADMIN"]),
+        moduleGuard("LOANS"),
+        verifyLoanOwnershipParam("id")
+      ]
+    },
+    reverseLateChargeController
   );
   app.post(
     "/calculate",

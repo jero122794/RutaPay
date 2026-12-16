@@ -1,4 +1,5 @@
 // backend/src/modules/users/service.ts
+import { BusinessError } from "../../shared/business-error.js";
 import type { Prisma, RoleName } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
@@ -28,7 +29,7 @@ const toUserView = async (userId: string): Promise<UserView> => {
   });
 
   if (!user) {
-    throw new Error("User not found.");
+    throw new BusinessError("User not found.");
   }
 
   return {
@@ -52,7 +53,7 @@ const forbidManagingAdminsByAdmin = (
   const targetIsPrivileged = targetRoles.includes("ADMIN") || targetRoles.includes("SUPER_ADMIN");
 
   if (actorIsAdmin && !actorIsSuperAdmin && targetIsPrivileged) {
-    throw new Error("ADMIN cannot manage ADMIN or SUPER_ADMIN users.");
+    throw new BusinessError("ADMIN cannot manage ADMIN or SUPER_ADMIN users.");
   }
 };
 
@@ -62,7 +63,7 @@ const forbidAssigningSuperAdminWithoutSuperActor = (
 ): void => {
   const actorIsSuperAdmin = actorRoles.includes("SUPER_ADMIN");
   if (!actorIsSuperAdmin && requestedRoles.includes("SUPER_ADMIN")) {
-    throw new Error("Only SUPER_ADMIN can assign the SUPER_ADMIN role.");
+    throw new BusinessError("Only SUPER_ADMIN can assign the SUPER_ADMIN role.");
   }
 };
 
@@ -72,7 +73,7 @@ const forbidAssigningAdminWithoutSuperActor = (
 ): void => {
   const actorIsSuperAdmin = actorRoles.includes("SUPER_ADMIN");
   if (!actorIsSuperAdmin && requestedRoles.includes("ADMIN")) {
-    throw new Error("Only SUPER_ADMIN can assign the ADMIN role.");
+    throw new BusinessError("Only SUPER_ADMIN can assign the ADMIN role.");
   }
 };
 
@@ -87,10 +88,10 @@ const assertAdminBusinessAccess = (
   }
   const actorIsAdmin = actorRoles.includes("ADMIN");
   if (!actorIsAdmin) {
-    throw new Error("You do not have access to this user.");
+    throw new BusinessError("You do not have access to this user.");
   }
   if (!actorBusinessId || targetBusinessId !== actorBusinessId) {
-    throw new Error("You do not have access to this user.");
+    throw new BusinessError("You do not have access to this user.");
   }
 };
 
@@ -170,7 +171,7 @@ export const createUser = async (
   if (actorIsAdmin) {
     const invalidRole = input.roles.some((r) => r !== "ROUTE_MANAGER" && r !== "CLIENT");
     if (invalidRole) {
-      throw new Error("ADMIN can only create users with ROUTE_MANAGER or CLIENT role.");
+      throw new BusinessError("ADMIN can only create users with ROUTE_MANAGER or CLIENT role.");
     }
   }
 
@@ -180,21 +181,21 @@ export const createUser = async (
   let resolvedBusinessId: string | null = null;
   if (input.roles.includes("SUPER_ADMIN")) {
     if (!actorIsSuper) {
-      throw new Error("Only SUPER_ADMIN can create SUPER_ADMIN users.");
+      throw new BusinessError("Only SUPER_ADMIN can create SUPER_ADMIN users.");
     }
     resolvedBusinessId = null;
   } else if (actorIsSuper) {
     resolvedBusinessId = input.businessId ?? null;
     if (!resolvedBusinessId) {
-      throw new Error("businessId is required for tenant users.");
+      throw new BusinessError("businessId is required for tenant users.");
     }
   } else if (actorIsAdmin) {
     resolvedBusinessId = actorBusinessId;
     if (!resolvedBusinessId) {
-      throw new Error("Admin must belong to a business.");
+      throw new BusinessError("Admin must belong to a business.");
     }
   } else {
-    throw new Error("Insufficient permissions to create users.");
+    throw new BusinessError("Insufficient permissions to create users.");
   }
 
   const normalizedEmail = input.email?.trim()
@@ -203,13 +204,13 @@ export const createUser = async (
 
   const existingByEmail = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existingByEmail) {
-    throw new Error("Email already exists.");
+    throw new BusinessError("Email already exists.");
   }
 
   if (input.documentId) {
     const existingDoc = await prisma.user.findFirst({ where: { documentId: input.documentId } });
     if (existingDoc) {
-      throw new Error("Document already exists.");
+      throw new BusinessError("Document already exists.");
     }
   }
 
@@ -218,7 +219,7 @@ export const createUser = async (
   });
 
   if (roles.length !== input.roles.length) {
-    throw new Error("Some roles do not exist.");
+    throw new BusinessError("Some roles do not exist.");
   }
 
   const passwordHash = await bcrypt.hash(input.password, 12);
@@ -249,7 +250,7 @@ export const getUserById = async (
     select: { businessId: true }
   });
   if (!target) {
-    throw new Error("User not found.");
+    throw new BusinessError("User not found.");
   }
   assertAdminBusinessAccess(target.businessId, actorRoles, actorBusinessId);
   return toUserView(id);
@@ -266,7 +267,7 @@ export const updateUser = async (
     select: { businessId: true }
   });
   if (!target) {
-    throw new Error("User not found.");
+    throw new BusinessError("User not found.");
   }
   assertAdminBusinessAccess(target.businessId, actorRoles, actorBusinessId);
 
@@ -296,7 +297,7 @@ export const deleteUser = async (
   actorBusinessId: string | null
 ): Promise<void> => {
   if (id === actorId) {
-    throw new Error("You cannot delete your own user.");
+    throw new BusinessError("You cannot delete your own user.");
   }
 
   const targetRow = await prisma.user.findUnique({
@@ -304,7 +305,7 @@ export const deleteUser = async (
     select: { businessId: true }
   });
   if (!targetRow) {
-    throw new Error("User not found.");
+    throw new BusinessError("User not found.");
   }
   assertAdminBusinessAccess(targetRow.businessId, actorRoles, actorBusinessId);
 
@@ -324,7 +325,7 @@ export const deleteUser = async (
     managedLoansCount > 0 ||
     paymentsCount > 0
   ) {
-    throw new Error(
+    throw new BusinessError(
       "Cannot delete user with financial or route history. Deactivate the user instead."
     );
   }
@@ -349,7 +350,7 @@ export const assignRoles = async (
     select: { businessId: true }
   });
   if (!targetRow) {
-    throw new Error("User not found.");
+    throw new BusinessError("User not found.");
   }
   assertAdminBusinessAccess(targetRow.businessId, actorRoles, actorBusinessId);
 
@@ -368,7 +369,7 @@ export const assignRoles = async (
   });
 
   if (roles.length !== input.roles.length) {
-    throw new Error("Some roles do not exist.");
+    throw new BusinessError("Some roles do not exist.");
   }
 
   await prisma.$transaction([

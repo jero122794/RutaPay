@@ -66,6 +66,30 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+/**
+ * Single-flight refresh. Refresh tokens rotate and the API treats reuse of an old one as
+ * theft (it revokes every session of the user). When several requests hit 401 at once
+ * (any dashboard loads 4-6 queries in parallel), firing one refresh per request made
+ * the 2nd..Nth reuse the already-rotated token and logged the user out. All concurrent
+ * 401s now await the same refresh.
+ */
+let refreshInFlight: Promise<string> | null = null;
+
+const refreshAccessTokenOnce = (): Promise<string> => {
+  if (!refreshInFlight) {
+    refreshInFlight = (async (): Promise<string> => {
+      const refresh = await api.post<RefreshResponse>("/auth/refresh", {});
+      const newToken = refresh.data.data.accessToken;
+      setAccessToken(newToken);
+      syncAuthStoreFromAccessToken(newToken, useAuthStore.getState().setUser, useAuthStore.getState().user);
+      return newToken;
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+};
+
 const shouldSkipTokenRefresh = (config: InternalAxiosRequestConfig): boolean => {
   const url = config.url ?? "";
   // Never refresh on auth endpoints: login/register 401 must not loop; refresh 401 must not recurse.
@@ -91,10 +115,7 @@ api.interceptors.response.use(
 
     originalConfig._retry = true;
     try {
-      const refresh = await api.post<RefreshResponse>("/auth/refresh", {});
-      const newToken = refresh.data.data.accessToken;
-      setAccessToken(newToken);
-      syncAuthStoreFromAccessToken(newToken, useAuthStore.getState().setUser, useAuthStore.getState().user);
+      const newToken = await refreshAccessTokenOnce();
       originalConfig.headers.Authorization = `Bearer ${newToken}`;
       return api(originalConfig);
     } catch (refreshError) {

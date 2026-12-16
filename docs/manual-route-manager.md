@@ -111,7 +111,7 @@ Al abrir un cliente verás:
    - Número de cuota
    - Fecha límite de pago
    - Monto a cobrar
-   - Mora si aplica (calculada al día de hoy)
+   - Recargo por mora, si se aplicó
    - Total a cobrar esa cuota
    - Estado: PENDIENTE / PAGADA / EN MORA / PARCIAL
 
@@ -130,22 +130,24 @@ Al abrir un cliente verás:
 
 > **Importante:** si el cliente debe cuotas anteriores vencidas, el sistema aplicará el pago primero a las más antiguas (FIFO). Así se garantiza que no queden deudas acumuladas sin cubrir.
 
-### 6.2 ¿Cuánto cobrar si hay mora?
+### 6.2 Recargos por mora
 
-El sistema calcula automáticamente la mora cuando abres el plan de pagos. Usa estos rangos:
+En el préstamo verás el botón **Aplicar recargo** en las cuotas vencidas y la sección **Recargos por mora** con el recargo por plazo vencido. El sistema te muestra el valor exacto antes de confirmar.
 
-| Días de retraso desde el vencimiento | Recargo |
-|--------------------------------------|---------|
-| 0 a 3 días | Sin recargo — período de gracia |
-| 4 a 15 días | +50% del interés de esa cuota |
-| Más de 15 días | +100% del interés de esa cuota |
+| Recargo | Cuándo se puede aplicar | Valor |
+|---------|-------------------------|-------|
+| **Cuota vencida** | Desde el día siguiente al vencimiento de la cuota, mientras no esté pagada. No aplica a la última cuota. Una vez por cuota. | El interés de esa cuota |
+| **Préstamo vencido (se pasó del plazo)** | Desde el día siguiente a la fecha final del préstamo, si queda saldo. Se puede volver a aplicar cada 30 días de atraso. | Una vuelta completa del interés del préstamo, por cada periodo |
 
-**Ejemplo:**
-- Cuota de $150.000 (interés = $50.000, capital = $100.000)
-- 8 días de retraso → mora = 50% de $50.000 = $25.000
-- Total a cobrar: **$175.000**
+- Los recargos **no son automáticos**: los aplica el encargado o un administrador desde el préstamo.
+- Los abonos parciales **no impiden** aplicar un recargo.
+- El recargo por plazo vencido se suma a la cuota pendiente más antigua, así el siguiente pago lo cubre primero.
+- Un administrador puede **anular** un recargo (con motivo) mientras ese valor siga sin pagar.
 
-**Regla de gracia:** si el cliente trae cuotas vencidas pero las paga antes o el mismo día que vence la siguiente cuota, el sistema **condona la mora**. Esto refleja el acuerdo habitual de ruta.
+**Ejemplo:** préstamo de $1.000.000 al 20% en 10 cuotas semanales (interés total $466.667, $46.667 por cuota). Fecha final: 17 de febrero.
+- La cuota 3 venció ayer → recargo de $46.667.
+- El 18 de febrero aún debe saldo → recargo de $466.667 (periodo 1).
+- El 19 de marzo sigue debiendo → aún es el periodo 1; el periodo 2 se habilita el 20 de marzo ($466.667 más).
 
 ### 6.3 Ver historial de pagos
 - Ve al menú **Pagos** para ver todos los pagos que has registrado.
