@@ -11,14 +11,20 @@ import {
   getRouteBalanceController,
   listLiquidationReviewsController,
   rejectLiquidationReviewController,
-  submitLiquidationReviewController
+  submitLiquidationReviewController,
+  applyRebuildController,
+  correctMovementController,
+  getCashBookController,
+  previewRebuildController,
+  registerExpenseController,
+  registerWithdrawalController
 } from "./controller.js";
 
 export const treasuryRouter = async (app: FastifyInstance): Promise<void> => {
   app.get(
     "/balance/:routeId",
     {
-      preHandler: [authGuard, roleGuard(["ADMIN", "ROUTE_MANAGER"]), moduleGuard("TREASURY")]
+      preHandler: [authGuard, roleGuard(["ADMIN", "SUPER_ADMIN", "ROUTE_MANAGER"]), moduleGuard("TREASURY")]
     },
     getRouteBalanceController
   );
@@ -74,5 +80,36 @@ export const treasuryRouter = async (app: FastifyInstance): Promise<void> => {
       preHandler: [authGuard, roleGuard(["ADMIN", "SUPER_ADMIN"]), moduleGuard("TREASURY")]
     },
     rejectLiquidationReviewController
+  );
+  // ---- cash book (libro de caja)
+  app.get(
+    "/routes/:routeId/cash-book",
+    { preHandler: [authGuard, roleGuard(["ADMIN", "SUPER_ADMIN", "ROUTE_MANAGER"]), moduleGuard("TREASURY")] },
+    getCashBookController
+  );
+  app.post(
+    "/routes/:routeId/expenses",
+    { preHandler: [authGuard, roleGuard(["ADMIN", "SUPER_ADMIN", "ROUTE_MANAGER"]), moduleGuard("TREASURY")] },
+    registerExpenseController
+  );
+  app.post(
+    "/routes/:routeId/withdrawals",
+    { preHandler: [authGuard, roleGuard(["ADMIN", "SUPER_ADMIN"]), moduleGuard("TREASURY")] },
+    registerWithdrawalController
+  );
+  app.post(
+    "/cash-movements/:movementId/correct",
+    { preHandler: [authGuard, roleGuard(["ADMIN", "SUPER_ADMIN"]), moduleGuard("TREASURY")] },
+    correctMovementController
+  );
+  app.get(
+    "/cash-book/rebuild",
+    { preHandler: [authGuard, roleGuard(["ADMIN", "SUPER_ADMIN"]), moduleGuard("TREASURY")] },
+    previewRebuildController
+  );
+  app.post(
+    "/cash-book/rebuild",
+    { preHandler: [authGuard, roleGuard(["ADMIN", "SUPER_ADMIN"]), moduleGuard("TREASURY")] },
+    applyRebuildController
   );
 };

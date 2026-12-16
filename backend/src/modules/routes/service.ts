@@ -1,5 +1,6 @@
 // backend/src/modules/routes/service.ts
 import { BusinessError } from "../../shared/business-error.js";
+import { registerAdminCredit } from "../treasury/cash-book.service.js";
 import type { Prisma } from "@prisma/client";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
 import { prismaPaginationBounds } from "../../shared/pagination.schema.js";
@@ -302,26 +303,7 @@ export const addBalanceToRoute = async (
   actorBusinessId: string | null
 ): Promise<RouteView> => {
   await getRouteById(routeId, createdById, actorRoles, actorBusinessId);
-  await prisma.$transaction(async (tx) => {
-    await tx.route.update({
-      where: { id: routeId },
-      data: {
-        balance: {
-          increment: input.amount
-        }
-      }
-    });
-
-    await tx.managerBalanceLog.create({
-      data: {
-        routeId,
-        amount: input.amount,
-        type: "CREDIT",
-        reference: input.reference,
-        createdById
-      }
-    });
-  });
+  await registerAdminCredit(routeId, input.amount, input.reference, createdById, actorRoles, actorBusinessId);
 
   return routeViewById(routeId);
 };
@@ -390,7 +372,8 @@ export const getRouteSummary = async (
   const projectedInterest = activeLoanAgg._sum.totalInterest
     ? Number(activeLoanAgg._sum.totalInterest.toString())
     : 0;
-  const availableToLend = Math.max(route.balance - principalLoaned, 0);
+  // Route.balance is the real cash (loans already debited it): all of it can be lent.
+  const availableToLend = Math.max(route.balance, 0);
 
   return {
     route,
