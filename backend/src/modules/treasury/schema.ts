@@ -33,7 +33,27 @@ export const liquidationReviewsListQuerySchema = z.object({
 
 export const liquidationReviewDateBodySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  managerNote: z.string().max(500).optional()
+  managerNote: z.string().max(500).optional(),
+  // Cash physically counted by the collector at close: compared with the cash book.
+  countedCash: z.number().int().min(0).max(9_999_999_999)
+});
+
+export const cashAmountBodySchema = z.object({
+  amount: z.number().int().positive().max(9_999_999_999),
+  description: z.string().max(300).optional()
+});
+
+export const cashBookQuerySchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+});
+
+export const movementIdParamsSchema = z.object({
+  movementId: z.string().cuid()
+});
+
+export const correctionBodySchema = z.object({
+  reason: z.string().trim().min(3).max(300)
 });
 
 export const liquidationReviewApproveBodySchema = z.object({

@@ -1,10 +1,12 @@
 // backend/src/modules/treasury/service.ts
 import { BusinessError } from "../../shared/business-error.js";
-import type { Frequency, LiquidationReviewStatus, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { Frequency, LiquidationReviewStatus } from "@prisma/client";
 import { bogotaDayBoundsUtc, getBogotaTodayYmd } from "../../shared/bogota-day.js";
 import { prisma } from "../../shared/prisma.js";
 import { sanitizePlainText } from "../../shared/sanitize.js";
 import { slicePage } from "../../shared/pagination.schema.js";
+import { previewRebuildForRoutes, registerAdminCredit } from "./cash-book.service.js";
 import type { CreditRouteInput } from "./schema.js";
 
 const decimalToNumber = (value: Prisma.Decimal): number => Number(value.toString());
@@ -57,7 +59,12 @@ export interface LiquidationView {
 export interface LiquidationRouteBreakdown {
   routeId: string;
   routeName: string;
+  /** Cash at the end of the selected day (from the cash book). */
   cashInRoute: number;
+  openingCash: number;
+  cashCollectedOnDate: number;
+  transferCollectedOnDate: number;
+  expensesOnDate: number;
   activePortfolio: number;
   collectedOnDate: number;
   lentPrincipalOnDate: number;
@@ -73,8 +80,27 @@ export interface LiquidationFrequencyBreakdown {
   overdueInstallmentsOutstanding: number;
 }
 
+/** Cash movement of the day for all routes of a manager. closing = opening + sum of the rest. */
+export interface CashDaySummary {
+  opening: number;
+  collections: number;
+  reversals: number;
+  disbursements: number;
+  disbursementReversals: number;
+  credits: number;
+  withdrawals: number;
+  expenses: number;
+  corrections: number;
+  closing: number;
+}
+
 export interface LiquidationDetailView extends LiquidationView {
   asOfDate: string;
+  cashDay: CashDaySummary;
+  /** Payments received by transfer that day: business account, not the collector's cash. */
+  transfersOnDate: number;
+  /** Historical items still missing from the cash book (rebuild not applied). */
+  pendingRebuildItems: number;
   totalsOnDate: {
     collected: number;
     lentPrincipal: number;
@@ -98,7 +124,7 @@ const frequencyLabel = (f: Frequency): string => {
   }
 };
 
-const ensureRouteAccess = async (
+export const ensureRouteAccess = async (
   routeId: string,
   actorId: string,
   actorRoles: string[],
@@ -135,21 +161,10 @@ export const getRouteBalance = async (
 ): Promise<RouteBalanceView> => {
   const route = await ensureRouteAccess(routeId, actorId, actorRoles, actorBusinessId);
 
-  const [creditsAgg, debitsAgg] = await Promise.all([
-    prisma.managerBalanceLog.aggregate({
-      _sum: { amount: true },
-      where: {
-        routeId,
-        type: "CREDIT"
-      }
-    }),
-    prisma.managerBalanceLog.aggregate({
-      _sum: { amount: true },
-      where: {
-        routeId,
-        type: "DEBIT"
-      }
-    })
+  // From the cash book: everything that entered vs. left the route's cash.
+  const [inAgg, outAgg] = await Promise.all([
+    prisma.cashMovement.aggregate({ _sum: { amount: true }, where: { routeId, amount: { gt: 0 } } }),
+    prisma.cashMovement.aggregate({ _sum: { amount: true }, where: { routeId, amount: { lt: 0 } } })
   ]);
 
   return {
@@ -157,8 +172,8 @@ export const getRouteBalance = async (
     routeName: route.name,
     managerId: route.managerId,
     currentBalance: decimalToNumber(route.balance),
-    totalCredits: creditsAgg._sum.amount ? decimalToNumber(creditsAgg._sum.amount) : 0,
-    totalDebits: debitsAgg._sum.amount ? decimalToNumber(debitsAgg._sum.amount) : 0
+    totalCredits: inAgg._sum.amount ? decimalToNumber(inAgg._sum.amount) : 0,
+    totalDebits: outAgg._sum.amount ? Math.abs(decimalToNumber(outAgg._sum.amount)) : 0
   };
 };
 
@@ -168,106 +183,90 @@ export const creditRouteBalance = async (
   actorRoles: string[],
   actorBusinessId: string | null
 ): Promise<CreditResult> => {
-  await ensureRouteAccess(input.routeId, createdById, actorRoles, actorBusinessId);
-  const reference = sanitizePlainText(input.reference);
-  const updated = await prisma.$transaction(async (tx) => {
-    const route = await tx.route.update({
-      where: { id: input.routeId },
-      data: {
-        balance: { increment: input.amount }
-      }
-    });
-
-    await tx.managerBalanceLog.create({
-      data: {
-        routeId: input.routeId,
-        amount: input.amount,
-        type: "CREDIT",
-        reference: reference ?? null,
-        createdById
-      }
-    });
-
-    return route;
-  });
-
+  const movement = await registerAdminCredit(
+    input.routeId,
+    input.amount,
+    input.reference,
+    createdById,
+    actorRoles,
+    actorBusinessId
+  );
+  const route = await prisma.route.findUniqueOrThrow({ where: { id: movement.routeId }, select: { balance: true } });
   return {
-    routeId: updated.id,
-    updatedBalance: decimalToNumber(updated.balance),
+    routeId: movement.routeId,
+    updatedBalance: decimalToNumber(route.balance),
     creditedAmount: input.amount
   };
 };
 
-const buildLiquidationBase = async (managerId: string): Promise<LiquidationView> => {
+interface PortfolioRow {
+  routeId: string;
+  pending: Prisma.Decimal | null;
+  overdue: Prisma.Decimal | null;
+}
+
+/** Outstanding balance (incl. applied late charges) and overdue part, per route, of non-completed loans. */
+const portfolioByRoute = async (routeIds: string[]): Promise<Map<string, { pending: number; overdue: number }>> => {
+  if (routeIds.length === 0) return new Map();
+  const rows = await prisma.$queryRaw<PortfolioRow[]>`
+    SELECT l."routeId" AS "routeId",
+      SUM(s."amount" + CASE WHEN s."interestApplied" THEN s."interestAmount" ELSE 0 END - s."paidAmount") AS "pending",
+      SUM(s."amount" + CASE WHEN s."interestApplied" THEN s."interestAmount" ELSE 0 END - s."paidAmount")
+        FILTER (WHERE s."status" = 'OVERDUE') AS "overdue"
+    FROM "PaymentSchedule" s
+    JOIN "Loan" l ON l."id" = s."loanId"
+    WHERE l."routeId" IN (${Prisma.join(routeIds)}) AND l."status" <> 'COMPLETED' AND s."status" <> 'PAID'
+    GROUP BY l."routeId"`;
+  return new Map(
+    rows.map((r) => [
+      r.routeId,
+      {
+        pending: r.pending ? Math.round(decimalToNumber(r.pending)) : 0,
+        overdue: r.overdue ? Math.round(decimalToNumber(r.overdue)) : 0
+      }
+    ])
+  );
+};
+
+const managerRoutes = async (managerId: string) => {
   const routes = await prisma.route.findMany({
     where: { managerId },
-    select: { id: true, name: true, balance: true }
+    select: { id: true, name: true, balance: true },
+    orderBy: { name: "asc" }
   });
-
   if (routes.length === 0) {
     throw new BusinessError("Manager route not found.");
   }
+  return routes;
+};
 
+const buildLiquidationBase = async (managerId: string): Promise<LiquidationView> => {
+  const routes = await managerRoutes(managerId);
   const routeIds = routes.map((r) => r.id);
-  const firstRoute = routes[0];
-  if (!firstRoute) {
-    throw new BusinessError("Manager routes lookup failed.");
-  }
+  const firstRoute = routes[0]!;
 
-  const [creditsAgg, debitsAgg, paymentsAgg, activePortfolioAgg] = await Promise.all([
-    prisma.managerBalanceLog.aggregate({
-      _sum: { amount: true },
-      where: {
-        routeId: { in: routeIds },
-        type: "CREDIT"
-      }
-    }),
-    prisma.managerBalanceLog.aggregate({
-      _sum: { amount: true },
-      where: {
-        routeId: { in: routeIds },
-        type: "DEBIT"
-      }
-    }),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: {
-        status: "ACTIVE",
-        loan: {
-          routeId: { in: routeIds }
-        }
-      }
-    }),
-    prisma.loan.aggregate({
-      _sum: { totalAmount: true },
-      where: {
-        routeId: { in: routeIds },
-        status: "ACTIVE"
-      }
-    })
+  const [byKind, portfolio] = await Promise.all([
+    prisma.cashMovement.groupBy({ by: ["kind"], _sum: { amount: true }, where: { routeId: { in: routeIds } } }),
+    portfolioByRoute(routeIds)
   ]);
+  const kindSum = (kinds: string[]): number =>
+    byKind.filter((k) => kinds.includes(k.kind)).reduce((acc, k) => acc + (k._sum.amount ? decimalToNumber(k._sum.amount) : 0), 0);
 
-  const totalCredits = creditsAgg._sum.amount ? decimalToNumber(creditsAgg._sum.amount) : 0;
-  const totalDebits = debitsAgg._sum.amount ? decimalToNumber(debitsAgg._sum.amount) : 0;
-  const assignedBalance = totalCredits - totalDebits;
-  const recoveredPayments = paymentsAgg._sum.amount ? decimalToNumber(paymentsAgg._sum.amount) : 0;
   const currentBalance = routes.reduce((acc, r) => acc + decimalToNumber(r.balance), 0);
-  const activePortfolio = activePortfolioAgg._sum.totalAmount
-    ? decimalToNumber(activePortfolioAgg._sum.totalAmount)
-    : 0;
-
-  const amountToReturnRaw = recoveredPayments + currentBalance - activePortfolio;
-  const amountToReturn = amountToReturnRaw > 0 ? Math.round(amountToReturnRaw) : 0;
+  const activePortfolio = [...portfolio.values()].reduce((acc, p) => acc + p.pending, 0);
 
   return {
     managerId,
     routeId: firstRoute.id,
     routeName: firstRoute.name,
-    assignedBalance: Math.round(assignedBalance),
+    // Net cash the admin has put into these routes (credits minus hand-overs).
+    assignedBalance: Math.round(kindSum(["ADMIN_CREDIT", "ADMIN_WITHDRAWAL"])),
     currentBalance: Math.round(currentBalance),
-    recoveredPayments: Math.round(recoveredPayments),
+    // Net cash collected (collections minus reversals), all time.
+    recoveredPayments: Math.round(kindSum(["PAYMENT_COLLECTION", "PAYMENT_REVERSAL"])),
     activePortfolio: Math.round(activePortfolio),
-    amountToReturn
+    // Cash the collector holds and must account for.
+    amountToReturn: Math.max(Math.round(currentBalance), 0)
   };
 };
 
@@ -282,11 +281,42 @@ const overdueOutstandingForLoanIds = async (loanIds: string[]): Promise<number> 
       loanId: { in: loanIds },
       status: "OVERDUE"
     },
-    select: { amount: true, paidAmount: true }
+    select: { amount: true, paidAmount: true, interestApplied: true, interestAmount: true }
   });
   return Math.round(
-    rows.reduce((s, row) => s + (decimalToNumber(row.amount) - decimalToNumber(row.paidAmount)), 0)
+    rows.reduce(
+      (s, row) =>
+        s +
+        (decimalToNumber(row.amount) +
+          (row.interestApplied ? decimalToNumber(row.interestAmount) : 0) -
+          decimalToNumber(row.paidAmount)),
+      0
+    )
   );
+};
+
+const emptyCashDay = (): CashDaySummary => ({
+  opening: 0,
+  collections: 0,
+  reversals: 0,
+  disbursements: 0,
+  disbursementReversals: 0,
+  credits: 0,
+  withdrawals: 0,
+  expenses: 0,
+  corrections: 0,
+  closing: 0
+});
+
+const KIND_TO_FIELD: Record<string, keyof CashDaySummary> = {
+  PAYMENT_COLLECTION: "collections",
+  PAYMENT_REVERSAL: "reversals",
+  LOAN_DISBURSEMENT: "disbursements",
+  LOAN_DISBURSEMENT_REVERSAL: "disbursementReversals",
+  ADMIN_CREDIT: "credits",
+  ADMIN_WITHDRAWAL: "withdrawals",
+  EXPENSE: "expenses",
+  CORRECTION: "corrections"
 };
 
 export const getManagerLiquidationDetail = async (
@@ -295,134 +325,106 @@ export const getManagerLiquidationDetail = async (
 ): Promise<LiquidationDetailView> => {
   const base = await buildLiquidationBase(managerId);
   const { start, endExclusive } = bogotaDayBoundsUtc(dateYmd);
-
-  const routes = await prisma.route.findMany({
-    where: { managerId },
-    select: { id: true, name: true, balance: true }
-  });
-
-  if (routes.length === 0) {
-    throw new BusinessError("Manager route not found.");
-  }
-
+  const routes = await managerRoutes(managerId);
   const routeIds = routes.map((r) => r.id);
 
-  const byRoute: LiquidationRouteBreakdown[] = [];
+  const [openingRows, dayRows, payments, loansOnDate, portfolio, rebuild] = await Promise.all([
+    prisma.cashMovement.groupBy({
+      by: ["routeId"],
+      _sum: { amount: true },
+      where: { routeId: { in: routeIds }, businessDate: { lt: dateYmd } }
+    }),
+    prisma.cashMovement.groupBy({
+      by: ["routeId", "kind"],
+      _sum: { amount: true },
+      where: { routeId: { in: routeIds }, businessDate: dateYmd }
+    }),
+    prisma.payment.findMany({
+      where: { status: "ACTIVE", createdAt: { gte: start, lt: endExclusive }, loan: { routeId: { in: routeIds } } },
+      select: { amount: true, method: true, loan: { select: { routeId: true, frequency: true } } }
+    }),
+    prisma.loan.findMany({
+      where: { routeId: { in: routeIds }, createdAt: { gte: start, lt: endExclusive } },
+      select: { routeId: true, principal: true, frequency: true }
+    }),
+    portfolioByRoute(routeIds),
+    previewRebuildForRoutes(routeIds)
+  ]);
 
+  const openingByRoute = new Map(
+    openingRows.map((r) => [r.routeId, r._sum.amount ? Math.round(decimalToNumber(r._sum.amount)) : 0])
+  );
+  const cashDay = emptyCashDay();
+  const dayByRoute = new Map<string, CashDaySummary>();
   for (const r of routes) {
-    const [collectedAgg, lentAgg, portfolioAgg, activeLoanIds] = await Promise.all([
-      prisma.payment.aggregate({
-        _sum: { amount: true },
-        where: {
-          status: "ACTIVE",
-          createdAt: { gte: start, lt: endExclusive },
-          loan: { routeId: r.id }
-        }
-      }),
-      prisma.loan.aggregate({
-        _sum: { principal: true },
-        where: {
-          managerId,
-          routeId: r.id,
-          createdAt: { gte: start, lt: endExclusive }
-        }
-      }),
-      prisma.loan.aggregate({
-        _sum: { totalAmount: true },
-        where: {
-          routeId: r.id,
-          status: "ACTIVE"
-        }
-      }),
-      prisma.loan.findMany({
-        where: { routeId: r.id, status: "ACTIVE" },
-        select: { id: true }
-      })
-    ]);
-
-    const loanIds = activeLoanIds.map((l) => l.id);
-    const overdue = await overdueOutstandingForLoanIds(loanIds);
-
-    byRoute.push({
-      routeId: r.id,
-      routeName: r.name,
-      cashInRoute: Math.round(decimalToNumber(r.balance)),
-      activePortfolio: portfolioAgg._sum.totalAmount
-        ? Math.round(decimalToNumber(portfolioAgg._sum.totalAmount))
-        : 0,
-      collectedOnDate: collectedAgg._sum.amount
-        ? Math.round(decimalToNumber(collectedAgg._sum.amount))
-        : 0,
-      lentPrincipalOnDate: lentAgg._sum.principal
-        ? Math.round(decimalToNumber(lentAgg._sum.principal))
-        : 0,
-      overdueInstallmentsOutstanding: overdue
+    const d = emptyCashDay();
+    d.opening = openingByRoute.get(r.id) ?? 0;
+    d.closing = d.opening;
+    dayByRoute.set(r.id, d);
+  }
+  for (const row of dayRows) {
+    const d = dayByRoute.get(row.routeId);
+    const field = KIND_TO_FIELD[row.kind];
+    if (!d || !field) continue;
+    const amount = row._sum.amount ? Math.round(decimalToNumber(row._sum.amount)) : 0;
+    d[field] += amount;
+    d.closing += amount;
+  }
+  for (const d of dayByRoute.values()) {
+    (Object.keys(cashDay) as (keyof CashDaySummary)[]).forEach((k) => {
+      cashDay[k] += d[k];
     });
   }
 
+  const byRoute: LiquidationRouteBreakdown[] = routes.map((r) => {
+    const d = dayByRoute.get(r.id) ?? emptyCashDay();
+    const routePayments = payments.filter((p) => p.loan.routeId === r.id);
+    const cashCollected = routePayments
+      .filter((p) => p.method === "CASH")
+      .reduce((acc, p) => acc + Math.round(decimalToNumber(p.amount)), 0);
+    const transferCollected = routePayments
+      .filter((p) => p.method === "TRANSFER")
+      .reduce((acc, p) => acc + Math.round(decimalToNumber(p.amount)), 0);
+    return {
+      routeId: r.id,
+      routeName: r.name,
+      cashInRoute: d.closing,
+      openingCash: d.opening,
+      cashCollectedOnDate: cashCollected,
+      transferCollectedOnDate: transferCollected,
+      expensesOnDate: Math.abs(d.expenses),
+      activePortfolio: portfolio.get(r.id)?.pending ?? 0,
+      collectedOnDate: cashCollected + transferCollected,
+      lentPrincipalOnDate: loansOnDate
+        .filter((l) => l.routeId === r.id)
+        .reduce((acc, l) => acc + Math.round(decimalToNumber(l.principal)), 0),
+      overdueInstallmentsOutstanding: portfolio.get(r.id)?.overdue ?? 0
+    };
+  });
+
   const byFrequency: LiquidationFrequencyBreakdown[] = [];
-
   for (const f of FREQUENCIES) {
-    const [collectedAgg, lentAgg, activeLoans, loanRows] = await Promise.all([
-      prisma.payment.aggregate({
-        _sum: { amount: true },
-        where: {
-          status: "ACTIVE",
-          createdAt: { gte: start, lt: endExclusive },
-          loan: {
-            managerId,
-            routeId: { in: routeIds },
-            frequency: f
-          }
-        }
-      }),
-      prisma.loan.aggregate({
-        _sum: { principal: true },
-        where: {
-          managerId,
-          routeId: { in: routeIds },
-          frequency: f,
-          createdAt: { gte: start, lt: endExclusive }
-        }
-      }),
-      prisma.loan.count({
-        where: {
-          managerId,
-          routeId: { in: routeIds },
-          frequency: f,
-          status: "ACTIVE"
-        }
-      }),
-      prisma.loan.findMany({
-        where: {
-          managerId,
-          routeId: { in: routeIds },
-          frequency: f,
-          status: "ACTIVE"
-        },
-        select: { id: true }
-      })
+    const [activeLoans, loanRows] = await Promise.all([
+      prisma.loan.count({ where: { routeId: { in: routeIds }, frequency: f, status: "ACTIVE" } }),
+      prisma.loan.findMany({ where: { routeId: { in: routeIds }, frequency: f, status: "ACTIVE" }, select: { id: true } })
     ]);
-
-    const overdue = await overdueOutstandingForLoanIds(loanRows.map((x) => x.id));
-
     byFrequency.push({
       frequency: f,
       label: frequencyLabel(f),
-      collectedOnDate: collectedAgg._sum.amount
-        ? Math.round(decimalToNumber(collectedAgg._sum.amount))
-        : 0,
-      lentPrincipalOnDate: lentAgg._sum.principal
-        ? Math.round(decimalToNumber(lentAgg._sum.principal))
-        : 0,
+      collectedOnDate: payments
+        .filter((p) => p.loan.frequency === f)
+        .reduce((acc, p) => acc + Math.round(decimalToNumber(p.amount)), 0),
+      lentPrincipalOnDate: loansOnDate
+        .filter((l) => l.frequency === f)
+        .reduce((acc, l) => acc + Math.round(decimalToNumber(l.principal)), 0),
       activeLoansCount: activeLoans,
-      overdueInstallmentsOutstanding: overdue
+      overdueInstallmentsOutstanding: await overdueOutstandingForLoanIds(loanRows.map((x) => x.id))
     });
   }
 
   const totalsOnDate = {
-    collected: byFrequency.reduce((s, x) => s + x.collectedOnDate, 0),
-    lentPrincipal: byFrequency.reduce((s, x) => s + x.lentPrincipalOnDate, 0)
+    collected: byRoute.reduce((s, x) => s + x.collectedOnDate, 0),
+    lentPrincipal: byRoute.reduce((s, x) => s + x.lentPrincipalOnDate, 0)
   };
 
   return {
@@ -430,7 +432,10 @@ export const getManagerLiquidationDetail = async (
     asOfDate: dateYmd,
     totalsOnDate,
     byRoute,
-    byFrequency
+    byFrequency,
+    cashDay,
+    transfersOnDate: byRoute.reduce((s, x) => s + x.transferCollectedOnDate, 0),
+    pendingRebuildItems: rebuild.totalMissing
   };
 };
 
@@ -448,6 +453,15 @@ export interface LiquidationReviewRowView {
   managerId: string;
   managerName: string;
   businessDate: string;
+  /** Cash the book says the collector should hold at the end of the day. */
+  expectedCash: number;
+  /** Cash the collector declared when submitting (null if not submitted). */
+  countedCash: number | null;
+  /** counted − expected. Negative = faltante, positive = sobrante. */
+  cashDifference: number | null;
+  transfersOnDate: number;
+  expensesOnDate: number;
+  cashDay: CashDaySummary;
   collectedOnDate: number;
   lentPrincipalOnDate: number;
   netCashflowDay: number;
@@ -461,24 +475,6 @@ export interface LiquidationReviewRowView {
   reviewNote: string | null;
 }
 
-const computeAvailableToLendForManager = async (managerId: string): Promise<number> => {
-  const routes = await prisma.route.findMany({
-    where: { managerId },
-    select: { id: true, balance: true }
-  });
-  let sum = 0;
-  for (const r of routes) {
-    const agg = await prisma.loan.aggregate({
-      _sum: { principal: true },
-      where: { routeId: r.id, status: "ACTIVE" }
-    });
-    const principal = agg._sum.principal ? decimalToNumber(agg._sum.principal) : 0;
-    const bal = decimalToNumber(r.balance);
-    sum += Math.max(Math.round(bal - principal), 0);
-  }
-  return sum;
-};
-
 const mapReviewToRowStatus = (status: LiquidationReviewStatus | null): LiquidationReviewRowStatus => {
   if (!status) {
     return "NOT_SUBMITTED";
@@ -490,9 +486,8 @@ export const buildLiquidationReviewRow = async (
   managerId: string,
   dateYmd: string
 ): Promise<LiquidationReviewRowView> => {
-  const [detail, availableToLend, manager, review] = await Promise.all([
+  const [detail, manager, review] = await Promise.all([
     getManagerLiquidationDetail(managerId, dateYmd),
-    computeAvailableToLendForManager(managerId),
     prisma.user.findUnique({ where: { id: managerId }, select: { name: true } }),
     prisma.liquidationReview.findUnique({
       where: {
@@ -509,17 +504,25 @@ export const buildLiquidationReviewRow = async (
 
   const collectedOnDate = detail.totalsOnDate.collected;
   const lentPrincipalOnDate = detail.totalsOnDate.lentPrincipal;
-  const netCashflowDay = Math.round(collectedOnDate - lentPrincipalOnDate);
+  const expectedCash = detail.cashDay.closing;
+  const countedCash = review?.countedCash ? Math.round(decimalToNumber(review.countedCash)) : null;
 
   return {
     managerId,
     managerName: manager?.name ?? managerId,
     businessDate: dateYmd,
+    expectedCash,
+    countedCash,
+    cashDifference: countedCash === null ? null : countedCash - expectedCash,
+    transfersOnDate: detail.transfersOnDate,
+    expensesOnDate: Math.abs(detail.cashDay.expenses),
+    cashDay: detail.cashDay,
     collectedOnDate,
     lentPrincipalOnDate,
-    netCashflowDay,
-    cashInRoutes: detail.currentBalance,
-    availableToLend,
+    // Change in the collector's cash during the day.
+    netCashflowDay: detail.cashDay.closing - detail.cashDay.opening,
+    cashInRoutes: expectedCash,
+    availableToLend: Math.max(expectedCash, 0),
     reviewStatus: mapReviewToRowStatus(review?.status ?? null),
     managerNote: review?.managerNote ?? null,
     submittedAt: review?.submittedAt ? review.submittedAt.toISOString() : null,
@@ -577,7 +580,8 @@ export const getLiquidationReviewForManagerSelf = async (
 export const submitLiquidationReview = async (
   managerId: string,
   dateYmd: string,
-  managerNote?: string
+  managerNote: string | undefined,
+  countedCash: number
 ): Promise<LiquidationReviewRowView> => {
   const routeCount = await prisma.route.count({ where: { managerId } });
   if (routeCount === 0) {
@@ -604,6 +608,7 @@ export const submitLiquidationReview = async (
       where: { id: existing.id },
       data: {
         managerNote: safeManagerNote ?? null,
+        countedCash,
         submittedAt: new Date()
       }
     });
@@ -621,11 +626,13 @@ export const submitLiquidationReview = async (
       managerId,
       businessDate: dateYmd,
       status: "SUBMITTED",
-      managerNote: safeManagerNote ?? null
+      managerNote: safeManagerNote ?? null,
+      countedCash
     },
     update: {
       status: "SUBMITTED",
       managerNote: safeManagerNote ?? null,
+      countedCash,
       submittedAt: new Date(),
       reviewedAt: null,
       reviewedById: null,
