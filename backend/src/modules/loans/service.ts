@@ -2,7 +2,7 @@
 import { BusinessError } from "../../shared/business-error.js";
 import type { LoanStatus, Prisma } from "@prisma/client";
 import { calculateLoan } from "../../shared/loan-calculator.js";
-import { installmentInterestPortionCOP } from "../../shared/late-penalty.js";
+import { installmentInterestPortionCOP, interestSharePerInstallmentCOP } from "../../shared/late-penalty.js";
 import { assertLoanAccessForActor, loanRowWithoutRoute } from "../../shared/loan-ownership.js";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
 import { prismaPaginationBounds } from "../../shared/pagination.schema.js";
@@ -524,17 +524,25 @@ export const applyInterestToSchedule = async (
       throw new BusinessError("Loan not found.");
     }
 
-    // Late interest for one installment = that installment's share of the loan interest.
-    // (Previously the last installment received "total interest minus what was already
-    // applied", so applying it only to the last one charged the WHOLE loan interest as mora.)
+    // Business rule (intentional): a regular installment gets its share of the loan
+    // interest as an extra charge. The LAST installment is the "se pasó del plazo"
+    // charge: one more full round of loan interest, minus extra interest already
+    // charged on earlier installments (total extra charges are capped at one round).
     const totalInterestCOP = Math.round(decimalToNumber(loan.totalInterest));
-    const interestToApply = installmentInterestPortionCOP(
-      totalInterestCOP,
-      loan.installmentCount,
-      schedule.installmentNumber
-    );
+    const share = interestSharePerInstallmentCOP(totalInterestCOP, loan.installmentCount);
+
+    let interestToApply = share;
+    const isLastInstallment = schedule.installmentNumber === loan.installmentCount;
+    if (isLastInstallment) {
+      const agg = await tx.paymentSchedule.aggregate({
+        _sum: { interestAmount: true },
+        where: { loanId, interestApplied: true }
+      });
+      const alreadyApplied = agg._sum.interestAmount ? Math.round(decimalToNumber(agg._sum.interestAmount)) : 0;
+      interestToApply = Math.max(totalInterestCOP - alreadyApplied, 0);
+    }
     if (interestToApply <= 0) {
-      throw new BusinessError("Este préstamo no tiene interés para aplicar a la cuota.");
+      throw new BusinessError("Ya se cobró el máximo de interés extra permitido para este préstamo.");
     }
 
     const updated = await tx.paymentSchedule.update({

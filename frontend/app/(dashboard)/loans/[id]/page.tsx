@@ -75,7 +75,6 @@ interface ScheduleItem {
   interestApplied: boolean;
   interestAmount: number;
   latePenalty: number;
-  /** Baked-in interest of this installment (= late interest charged by "Aplicar interés"). */
   interestPortion: number;
   totalDue: number;
   pendingAmount: number;
@@ -350,6 +349,19 @@ const LoanDetailPage = (): JSX.Element => {
     }
   });
 
+  /** Mirrors backend applyInterestToSchedule: share per installment; last one = one full round minus extra already charged. */
+  const extraInterestFor = (installmentNumber: number): number => {
+    const loan = loanQuery.data?.data;
+    if (!loan || loan.installmentCount <= 0) return 0;
+    const share = Math.round(loan.totalInterest / loan.installmentCount);
+    if (installmentNumber !== loan.installmentCount) return share;
+    const alreadyApplied = (scheduleQuery.data?.data ?? []).reduce(
+      (acc, s) => acc + (s.interestApplied ? s.interestAmount : 0),
+      0
+    );
+    return Math.max(loan.totalInterest - alreadyApplied, 0);
+  };
+
   const [interestModal, setInterestModal] = useState<{ scheduleId: string; installmentNumber: number; amount: number } | null>(
     null
   );
@@ -607,7 +619,7 @@ const LoanDetailPage = (): JSX.Element => {
                             <ScheduleStatusCell item={item} />
                           </td>
                           <td data-no-label="true" data-align="end" className="px-6 py-5 text-right lg:px-8">
-                            <div className="flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                            <div className="flex items-center justify-end gap-2 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                               {canApplyInstallmentInterest && !item.interestApplied && item.paidAmount === 0 && item.status !== "PAID" && item.status !== "PARTIAL" ? (
                                 <button
                                   type="button"
@@ -615,7 +627,7 @@ const LoanDetailPage = (): JSX.Element => {
                                     setInterestModal({
                                       scheduleId: item.id,
                                       installmentNumber: item.installmentNumber,
-                                      amount: item.interestPortion
+                                      amount: extraInterestFor(item.installmentNumber)
                                     });
                                   }}
                                   className="rounded-lg border border-outline-variant/30 bg-surface-container-high px-3 py-1.5 text-[10px] font-extrabold text-on-surface hover:bg-surface-container-highest"
