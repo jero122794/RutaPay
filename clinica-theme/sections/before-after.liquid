@@ -1,0 +1,15 @@
+<section class="section section--white"><div class="container">
+  <div class="center head">{% render 'stars' %}<h2 class="h2">{{ section.settings.heading }}</h2><p class="lead">{{ section.settings.text }}</p></div>
+  <div class="ba" data-hotspots>
+    <div class="ba__img">{% render 'img', image: section.settings.before, fallback: section.settings.before_url, alt: 'Antes', class: 'cover' %}<span class="ba__label">Antes</span></div>
+    <div class="ba__img">{% render 'img', image: section.settings.after, fallback: section.settings.after_url, alt: 'Después', class: 'cover' %}<span class="ba__label">Después</span></div>
+    {% for block in section.blocks %}<button class="hotspot" style="left:{{ block.settings.x }}%;top:{{ block.settings.y }}%" aria-expanded="false" data-tip="{{ block.settings.text | escape }}" {{ block.shopify_attributes }}><span aria-hidden="true">+</span><span class="visually-hidden">Ver detalle</span></button>{% endfor %}
+  </div>
+  <p class="tip" role="status" data-tipbox hidden></p>
+</div></section>
+{% schema %}
+{"name":"Antes y después","settings":[{"type":"text","id":"heading","label":"Título","default":"Resultados que se notan"},{"type":"text","id":"text","label":"Texto","default":"Tratamientos dermatológicos con seguimiento médico en 12 semanas."},
+{"type":"image_picker","id":"before","label":"Antes"},{"type":"text","id":"before_url","label":"URL antes"},{"type":"image_picker","id":"after","label":"Después"},{"type":"text","id":"after_url","label":"URL después"}],
+"blocks":[{"type":"h","name":"Punto","settings":[{"type":"range","id":"x","label":"Horizontal %","min":0,"max":100,"default":50},{"type":"range","id":"y","label":"Vertical %","min":0,"max":100,"default":50},{"type":"textarea","id":"text","label":"Texto","default":"Detalle"}]}],
+"presets":[{"name":"Antes y después"}]}
+{% endschema %}

@@ -1,0 +1,31 @@
+<section class="section" id="paquetes"><div class="container">
+  <h2 class="h2 center">{{ section.settings.heading }}</h2>
+  <div class="pgrid">
+  {%- if section.settings.collection != blank and section.settings.collection.products.size > 0 -%}
+    {%- for p in section.settings.collection.products limit: section.settings.limit -%}
+    <div class="pcard">
+      <a class="pcard__media" href="{{ p.url }}">{% if p.featured_media %}{{ p.featured_media | image_url: width: 700 | image_tag: class: 'cover', loading: 'lazy' }}{% endif %}
+        {% if p.compare_at_price > p.price %}<span class="tag tag--dark">Oferta</span><span class="tag tag--red">Ahorra {{ p.compare_at_price | minus: p.price | times: 100 | divided_by: p.compare_at_price }}%</span>{% endif %}</a>
+      <h3 class="pcard__title">{{ p.title }}</h3>
+      <p class="pcard__price">{% if p.compare_at_price > p.price %}<s>{{ p.compare_at_price | money }}</s> {% endif %}{{ p.price | money }}</p>
+      <a class="btn btn--primary btn--block" href="{{ p.url }}">VER PAQUETE</a>
+    </div>
+    {%- endfor -%}
+  {%- else -%}
+    {%- for block in section.blocks -%}
+    <div class="pcard" {{ block.shopify_attributes }}>
+      <a class="pcard__media" href="#agendar">{% render 'img', image: block.settings.image, fallback: block.settings.image_url, alt: block.settings.title, class: 'cover' %}
+        {% if block.settings.compare != blank %}<span class="tag tag--dark">Oferta</span><span class="tag tag--red">{{ block.settings.save }}</span>{% endif %}</a>
+      <h3 class="pcard__title">{{ block.settings.title }}</h3>
+      <p class="pcard__price">{% if block.settings.compare != blank %}<s>{{ block.settings.compare }}</s> {% endif %}{{ block.settings.price }}</p>
+      <a class="btn btn--primary btn--block" href="#agendar">AGENDAR</a>
+    </div>
+    {%- endfor -%}
+  {%- endif -%}
+  </div>
+</div></section>
+{% schema %}
+{"name":"Paquetes destacados","settings":[{"type":"text","id":"heading","label":"Título","default":"Paquetes más solicitados"},{"type":"collection","id":"collection","label":"Colección (opcional)"},{"type":"range","id":"limit","label":"Máximo","min":2,"max":12,"step":2,"default":4}],
+"blocks":[{"type":"item","name":"Paquete manual","settings":[{"type":"text","id":"title","label":"Nombre","default":"Paquete"},{"type":"text","id":"price","label":"Precio","default":"$1,000"},{"type":"text","id":"compare","label":"Precio anterior"},{"type":"text","id":"save","label":"Etiqueta ahorro","default":"Ahorra 20%"},{"type":"image_picker","id":"image","label":"Imagen"},{"type":"text","id":"image_url","label":"URL de imagen"}]}],
+"presets":[{"name":"Paquetes destacados"}]}
+{% endschema %}

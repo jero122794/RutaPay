@@ -2,7 +2,7 @@
 
 Tema propio para una clínica médica **ficticia** de la Ciudad de México. Está inspirado en el estilo editorial de temas premium y no copia código ni diseño de terceros.
 
-- **Tipografías:** Instrument Serif (títulos) + Inter Tight (texto), desde Google Fonts.
+- **Tipografías:** Montserrat 300–800 (igual de geométrica que la referencia), desde Google Fonts.
 - **Secciones:** barra de anuncios en marquee, header fijo con menú móvil, hero con datos, especialidades en pestañas, carrusel de médicos, testimonios, formulario para agendar cita (contacto de Shopify), sucursales con mapa, FAQ en acordeón, footer y botón flotante de WhatsApp.
 - **Imágenes:** URLs de Unsplash como respaldo. Reemplázalas desde el editor (campo Imagen).
 
