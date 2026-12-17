@@ -92,7 +92,8 @@
   "videos": {
    "type": "video-carousel",
    "settings": {
-    "heading": "Más De 40,000 Pacientes Ya Confían En Nosotros"
+    "heading": "Más De 40,000 Pacientes Ya Confían En Nosotros",
+    "scheme": "scheme-dark"
    },
    "blocks": {
     "v0": {
@@ -598,11 +599,58 @@
    ]
   },
   "newsletter": {
-   "type": "newsletter"
+   "type": "newsletter",
+   "settings": {
+    "bg_url": "https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=1800&q=80",
+    "scheme": "scheme-dark"
+   }
+  },
+  "logos": {
+   "type": "logo-carousel",
+   "blocks": {
+    "l0": {
+     "type": "logo",
+     "settings": {
+      "name": "Aseguradora"
+     }
+    },
+    "l1": {
+     "type": "logo",
+     "settings": {
+      "name": "Aseguradora"
+     }
+    },
+    "l2": {
+     "type": "logo",
+     "settings": {
+      "name": "Aseguradora"
+     }
+    },
+    "l3": {
+     "type": "logo",
+     "settings": {
+      "name": "Aseguradora"
+     }
+    },
+    "l4": {
+     "type": "logo",
+     "settings": {
+      "name": "Aseguradora"
+     }
+    }
+   },
+   "block_order": [
+    "l0",
+    "l1",
+    "l2",
+    "l3",
+    "l4"
+   ]
   }
  },
  "order": [
   "hero",
+  "logos",
   "product-grid",
   "trust-1",
   "videos",

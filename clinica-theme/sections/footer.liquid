@@ -1,6 +1,7 @@
-<footer class="footer"><div class="container">
+<footer class="footer {{ section.settings.scheme }}"><div class="container">
   <div class="footer__cols">
-    <div><p class="footer__brand">{{ shop.name }}</p><p>{{ section.settings.legal }}</p></div>
+    <div><p class="footer__brand">{{ shop.name }}</p><p>{{ section.settings.legal }}</p>
+      <ul class="social">{% assign nets = 'instagram,facebook,tiktok,youtube' | split: ',' %}{% for n in nets %}{% assign u = section.settings[n] %}{% if u != blank %}<li><a href="{{ u }}" aria-label="{{ n | capitalize }}">{% render 'social-icon', name: n %}</a></li>{% endif %}{% endfor %}</ul></div>
     {% for m in (1..3) %}{% assign key = 'menu' | append: m %}{% assign t = 'title' | append: m %}{% assign menu = section.settings[key] %}
     <nav aria-label="{{ section.settings[t] }}"><p class="footer__title">{{ section.settings[t] }}</p>{% for link in menu.links %}<a href="{{ link.url }}">{{ link.title }}</a>{% endfor %}</nav>{% endfor %}
   </div>
@@ -10,9 +11,4 @@
   <div class="footer__bottom"><p class="tiny">© {{ 'now' | date: '%Y' }} {{ shop.name }}. Aviso de privacidad conforme a la LFPDPPP. Responsable sanitario: Dr. Responsable, Céd. Prof. 0000000.</p></div>
 </div></footer>
 <a class="wa-float" href="https://wa.me/{{ settings.whatsapp }}" aria-label="Escríbenos por WhatsApp">WhatsApp</a>
-{% schema %}
-{"name":"Pie de página","settings":[{"type":"textarea","id":"legal","label":"Texto","default":"Medicina cercana y especialistas certificados en Roma Norte y Polanco, Ciudad de México."},
-{"type":"text","id":"title1","label":"Título 1","default":"Clínica"},{"type":"link_list","id":"menu1","label":"Menú 1","default":"main-menu"},
-{"type":"text","id":"title2","label":"Título 2","default":"Especialidades"},{"type":"link_list","id":"menu2","label":"Menú 2"},
-{"type":"text","id":"title3","label":"Título 3","default":"Enlaces"},{"type":"link_list","id":"menu3","label":"Menú 3","default":"footer"}]}
-{% endschema %}
+{% schema %}{"name": "Pie de página", "settings": [{"type": "textarea", "id": "legal", "label": "Texto", "default": "Medicina cercana y especialistas certificados en Roma Norte y Polanco, Ciudad de México."}, {"type": "text", "id": "title1", "label": "Título 1", "default": "Clínica"}, {"type": "link_list", "id": "menu1", "label": "Menú 1", "default": "main-menu"}, {"type": "text", "id": "title2", "label": "Título 2", "default": "Especialidades"}, {"type": "link_list", "id": "menu2", "label": "Menú 2"}, {"type": "text", "id": "title3", "label": "Título 3", "default": "Enlaces"}, {"type": "link_list", "id": "menu3", "label": "Menú 3", "default": "footer"}, {"type": "url", "id": "instagram", "label": "Instagram"}, {"type": "url", "id": "facebook", "label": "Facebook"}, {"type": "url", "id": "tiktok", "label": "Tiktok"}, {"type": "url", "id": "youtube", "label": "Youtube"}, {"type": "select", "id": "scheme", "label": "Esquema de color", "options": [{"value": "", "label": "Menta"}, {"value": "scheme-dark", "label": "Oscuro"}], "default": ""}]}{% endschema %}

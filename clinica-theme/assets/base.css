@@ -137,3 +137,19 @@ input,select{font:inherit;padding:12px 16px;border-radius:12px;border:1px solid 
  .wa-float{padding:10px 14px;font-size:13px;bottom:14px;right:14px}
  .header__logo{font-size:20px}
 }
+/* esquemas de color (inspirado en la demo Fitness) */
+.scheme-light{background:#fff;color:var(--c-text)}.scheme-mint{background:var(--c-bg);color:var(--c-text)}
+.scheme-dark{background:#000;color:#fff}.scheme-dark .lead,.scheme-dark .muted,.scheme-dark .tiny{color:rgba(255,255,255,.75)}
+.scheme-dark .circle{border-color:#fff;color:#fff}.scheme-dark .circle:hover{background:#fff;color:#000}
+.scheme-dark .dots button{background:#555}.scheme-dark .dots button[aria-current=true]{background:#fff}
+.scheme-dark .faq details,.scheme-dark .rcard,.scheme-dark .doctor{background:#fff;color:#000}
+/* logos */
+.logos{overflow:hidden;padding:28px 0}.logos__title{text-align:center;font-weight:600;margin:0 0 16px}
+.logos__track{display:flex;gap:72px;width:max-content;align-items:center;animation:mq 40s linear infinite}
+.logos__item span{font:700 clamp(28px,3vw,44px) Montserrat}.logos__item img{height:48px;width:auto}
+.logos.scheme-light{background:#f2f2f2}
+/* newsletter con fondo */
+.newsletter-sec{position:relative;overflow:hidden}.nl-bg{position:absolute;inset:0;opacity:.45}.nl-inner{position:relative}
+/* redes */
+.social{display:flex;gap:16px;list-style:none;padding:0;margin:16px 0 0}
+.footer.scheme-dark{background:#000;color:#fff}.footer.scheme-dark .footer__bottom{border-color:#333}

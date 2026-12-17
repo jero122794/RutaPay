@@ -1,9 +1,5 @@
-<section class="section section--white"><div class="container insta">
+<section class="section section--white {{ section.settings.scheme }}"><div class="container insta">
   <div>{% render 'stars' %}<h2 class="h2">{{ section.settings.heading }}</h2><p class="muted">{{ section.settings.handle }}</p></div>
   <div class="insta__grid">{% for block in section.blocks %}<a href="{{ section.settings.url }}" {{ block.shopify_attributes }}>{% render 'img', image: block.settings.image, fallback: block.settings.image_url, alt: 'Publicación de Instagram', class: 'cover' %}</a>{% endfor %}</div>
 </div></section>
-{% schema %}
-{"name":"Instagram","settings":[{"type":"text","id":"heading","label":"Título","default":"Síguenos En Instagram"},{"type":"text","id":"handle","label":"Usuario","default":"@clinicaalameda.mx"},{"type":"url","id":"url","label":"Enlace al perfil"}],
-"blocks":[{"type":"i","name":"Imagen","settings":[{"type":"image_picker","id":"image","label":"Imagen"},{"type":"text","id":"image_url","label":"URL de imagen"}]}],
-"presets":[{"name":"Instagram"}]}
-{% endschema %}
+{% schema %}{"name": "Instagram", "settings": [{"type": "text", "id": "heading", "label": "Título", "default": "Síguenos En Instagram"}, {"type": "text", "id": "handle", "label": "Usuario", "default": "@clinicaalameda.mx"}, {"type": "url", "id": "url", "label": "Enlace al perfil"}, {"type": "select", "id": "scheme", "label": "Esquema de color", "options": [{"value": "", "label": "Predeterminado"}, {"value": "scheme-light", "label": "Claro"}, {"value": "scheme-mint", "label": "Menta"}, {"value": "scheme-dark", "label": "Oscuro"}], "default": ""}], "blocks": [{"type": "i", "name": "Imagen", "settings": [{"type": "image_picker", "id": "image", "label": "Imagen"}, {"type": "text", "id": "image_url", "label": "URL de imagen"}]}], "presets": [{"name": "Instagram"}]}{% endschema %}

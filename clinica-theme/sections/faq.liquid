@@ -1,12 +1,8 @@
-<section class="section section--white"><div class="container">
+<section class="section section--white {{ section.settings.scheme }}"><div class="container">
   <div class="center head"><h2 class="h2">{{ section.settings.heading }}</h2><p class="lead">{{ section.settings.text }}</p></div>
   <div class="faq-grid">
     <div class="faq">{% for block in section.blocks %}<details {% if forloop.first %}open{% endif %} {{ block.shopify_attributes }}><summary>{{ block.settings.q }}<span class="chev" aria-hidden="true"></span></summary><div class="rte">{{ block.settings.a }}</div></details>{% endfor %}</div>
     {% render 'media', video: section.settings.video, image: section.settings.image, fallback: section.settings.image_url, alt: section.settings.heading, play: true, class: 'media--faq' %}
   </div>
 </div></section>
-{% schema %}
-{"name":"Preguntas frecuentes","settings":[{"type":"text","id":"heading","label":"Título","default":"Preguntas Frecuentes"},{"type":"text","id":"text","label":"Texto","default":"¿Tienes dudas? Tenemos respuestas."},{"type":"video","id":"video","label":"Video"},{"type":"image_picker","id":"image","label":"Imagen"},{"type":"text","id":"image_url","label":"URL de imagen"}],
-"blocks":[{"type":"qa","name":"Pregunta","settings":[{"type":"text","id":"q","label":"Pregunta","default":"¿Pregunta?"},{"type":"richtext","id":"a","label":"Respuesta","default":"<p>Respuesta.</p>"}]}],
-"presets":[{"name":"Preguntas frecuentes"}]}
-{% endschema %}
+{% schema %}{"name": "Preguntas frecuentes", "settings": [{"type": "text", "id": "heading", "label": "Título", "default": "Preguntas Frecuentes"}, {"type": "text", "id": "text", "label": "Texto", "default": "¿Tienes dudas? Tenemos respuestas."}, {"type": "video", "id": "video", "label": "Video"}, {"type": "image_picker", "id": "image", "label": "Imagen"}, {"type": "text", "id": "image_url", "label": "URL de imagen"}, {"type": "select", "id": "scheme", "label": "Esquema de color", "options": [{"value": "", "label": "Predeterminado"}, {"value": "scheme-light", "label": "Claro"}, {"value": "scheme-mint", "label": "Menta"}, {"value": "scheme-dark", "label": "Oscuro"}], "default": ""}], "blocks": [{"type": "qa", "name": "Pregunta", "settings": [{"type": "text", "id": "q", "label": "Pregunta", "default": "¿Pregunta?"}, {"type": "richtext", "id": "a", "label": "Respuesta", "default": "<p>Respuesta.</p>"}]}], "presets": [{"name": "Preguntas frecuentes"}]}{% endschema %}

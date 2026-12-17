@@ -1,0 +1,9 @@
+<section class="logos {{ section.settings.scheme }}">
+  {% if section.settings.heading != blank %}<p class="logos__title">{{ section.settings.heading }}</p>{% endif %}
+  <div class="logos__track">{% for i in (1..4) %}{% for block in section.blocks %}<div class="logos__item" {% if i > 1 %}aria-hidden="true"{% endif %}>{% if block.settings.image != blank %}{{ block.settings.image | image_url: height: 120 | image_tag: alt: block.settings.name, loading: 'lazy' }}{% else %}<span>{{ block.settings.name }}</span>{% endif %}</div>{% endfor %}{% endfor %}</div>
+</section>
+{% schema %}
+{"name":"Carrusel de logos","settings":[{"type":"text","id":"heading","label":"Título","default":"Aceptamos tu seguro de gastos médicos"},{"type":"select","id":"scheme","label":"Esquema","options":[{"value":"scheme-light","label":"Claro"},{"value":"scheme-mint","label":"Menta"},{"value":"scheme-dark","label":"Oscuro"}],"default":"scheme-light"}],
+"blocks":[{"type":"logo","name":"Logo","settings":[{"type":"image_picker","id":"image","label":"Logo"},{"type":"text","id":"name","label":"Nombre (si no hay imagen)","default":"Logo"}]}],
+"presets":[{"name":"Carrusel de logos"}]}
+{% endschema %}
