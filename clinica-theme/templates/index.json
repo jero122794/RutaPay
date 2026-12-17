@@ -3,7 +3,8 @@
   "hero": {
    "type": "hero",
    "settings": {
-    "image_url": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=1400&q=80"
+    "image_url": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=1400&q=80",
+    "heading": "Tu Salud En Manos De Especialistas Certificados"
    },
    "blocks": {
     "c1": {
@@ -43,7 +44,7 @@
   "product-grid": {
    "type": "product-grid",
    "settings": {
-    "heading": "Paquetes más solicitados"
+    "heading": "Paquetes Más Solicitados"
    },
    "blocks": {
     "p0": {
@@ -91,7 +92,7 @@
   "videos": {
    "type": "video-carousel",
    "settings": {
-    "heading": "Más de 40,000 pacientes ya confían en nosotros"
+    "heading": "Más De 40,000 Pacientes Ya Confían En Nosotros"
    },
    "blocks": {
     "v0": {
@@ -165,7 +166,11 @@
     "s0",
     "s1",
     "s2"
-   ]
+   ],
+   "settings": {
+    "heading": "Tu Cita En 3 Simples Pasos",
+    "text": "Porque cuidar tu salud debe ser fácil, en cada etapa."
+   }
   },
   "video": {
    "type": "video",
@@ -177,7 +182,8 @@
    "type": "before-after",
    "settings": {
     "before_url": "https://images.unsplash.com/photo-1616394584738-fc6e612e71b9?w=800&q=80",
-    "after_url": "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=800&q=80"
+    "after_url": "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=800&q=80",
+    "heading": "Resultados Que Se Notan"
    },
    "blocks": {
     "b0": {
@@ -214,7 +220,8 @@
   "features": {
    "type": "features",
    "settings": {
-    "image_url": "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1600&q=80"
+    "image_url": "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1600&q=80",
+    "heading": "¿Qué Hace Diferente A Clínica Alameda?"
    },
    "blocks": {
     "f0": {
@@ -312,12 +319,16 @@
     "d2",
     "d3",
     "d4"
-   ]
+   ],
+   "settings": {
+    "heading": "Conoce A Nuestros Especialistas"
+   }
   },
   "faq": {
    "type": "faq",
    "settings": {
-    "image_url": "https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=1200&q=80"
+    "image_url": "https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=1200&q=80",
+    "heading": "Preguntas Frecuentes"
    },
    "blocks": {
     "f0": {
@@ -385,19 +396,228 @@
     "l1",
     "l2"
    ]
+  },
+  "trust-1": {
+   "type": "trust-bar",
+   "blocks": {
+    "a": {
+     "type": "m",
+     "settings": {
+      "icon": "🩺",
+      "text": "Valoración sin costo en tu primera visita"
+     }
+    },
+    "b": {
+     "type": "m",
+     "settings": {
+      "icon": "🔒",
+      "text": "Pago seguro en línea"
+     }
+    }
+   },
+   "block_order": [
+    "a",
+    "b"
+   ]
+  },
+  "trust-2": {
+   "type": "trust-bar",
+   "blocks": {
+    "a": {
+     "type": "m",
+     "settings": {
+      "icon": "🩺",
+      "text": "Aceptamos seguros de gastos médicos"
+     }
+    },
+    "b": {
+     "type": "m",
+     "settings": {
+      "icon": "🔒",
+      "text": "Factura CFDI el mismo día"
+     }
+    }
+   },
+   "block_order": [
+    "a",
+    "b"
+   ]
+  },
+  "reviews": {
+   "type": "reviews",
+   "blocks": {
+    "r0": {
+     "type": "review",
+     "settings": {
+      "name": "Ana P.",
+      "quote": "Me atendieron el mismo día y salí con diagnóstico claro. Un trato muy humano.",
+      "avatar_url": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80"
+     }
+    },
+    "i0": {
+     "type": "image",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=700&q=80"
+     }
+    },
+    "r1": {
+     "type": "review",
+     "settings": {
+      "name": "Jorge M.",
+      "quote": "La Dra. Escobedo se tomó el tiempo de explicarme todo. Por fin controlé mi presión.",
+      "avatar_url": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80"
+     }
+    },
+    "i1": {
+     "type": "image",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1584982751601-97dcc096659c?w=700&q=80"
+     }
+    },
+    "r2": {
+     "type": "review",
+     "settings": {
+      "name": "Carla R.",
+      "quote": "Instalaciones impecables y cero esperas. Mi hijo ya no le tiene miedo al pediatra.",
+      "avatar_url": "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200&q=80"
+     }
+    },
+    "i2": {
+     "type": "image",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1666214280557-f1b5022eb634?w=700&q=80"
+     }
+    },
+    "r3": {
+     "type": "review",
+     "settings": {
+      "name": "Luis G.",
+      "quote": "Hice mi chequeo completo en una mañana y los resultados llegaron por WhatsApp.",
+      "avatar_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80"
+     }
+    },
+    "i3": {
+     "type": "image",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1527613426441-4da17471b66d?w=700&q=80"
+     }
+    }
+   },
+   "block_order": [
+    "r0",
+    "i0",
+    "r1",
+    "i1",
+    "r2",
+    "i2",
+    "r3",
+    "i3"
+   ]
+  },
+  "blog": {
+   "type": "blog-posts",
+   "blocks": {
+    "p0": {
+     "type": "p",
+     "settings": {
+      "title": "¿Cada cuánto hacerte un chequeo general?",
+      "date": "14/11/2026",
+      "image_url": "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&q=80"
+     }
+    },
+    "p1": {
+     "type": "p",
+     "settings": {
+      "title": "5 señales de que debes ver al cardiólogo",
+      "date": "10/09/2026",
+      "image_url": "https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=800&q=80"
+     }
+    },
+    "p2": {
+     "type": "p",
+     "settings": {
+      "title": "Vacunas para adultos: guía 2026",
+      "date": "29/06/2026",
+      "image_url": "https://images.unsplash.com/photo-1584362917165-526a968579e8?w=800&q=80"
+     }
+    }
+   },
+   "block_order": [
+    "p0",
+    "p1",
+    "p2"
+   ]
+  },
+  "instagram": {
+   "type": "instagram",
+   "blocks": {
+    "g0": {
+     "type": "i",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=500&q=80"
+     }
+    },
+    "g1": {
+     "type": "i",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1581056771107-24ca5f033842?w=500&q=80"
+     }
+    },
+    "g2": {
+     "type": "i",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1579154204601-01588f351e67?w=500&q=80"
+     }
+    },
+    "g3": {
+     "type": "i",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1612531386530-97286d97c2d2?w=500&q=80"
+     }
+    },
+    "g4": {
+     "type": "i",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1666214280391-8ff5bd3c0bf0?w=500&q=80"
+     }
+    },
+    "g5": {
+     "type": "i",
+     "settings": {
+      "image_url": "https://images.unsplash.com/photo-1631563019676-dade0dbdb8fc?w=500&q=80"
+     }
+    }
+   },
+   "block_order": [
+    "g0",
+    "g1",
+    "g2",
+    "g3",
+    "g4",
+    "g5"
+   ]
+  },
+  "newsletter": {
+   "type": "newsletter"
   }
  },
  "order": [
   "hero",
   "product-grid",
+  "trust-1",
   "videos",
   "steps",
   "video",
   "before-after",
   "features",
   "doctors",
+  "reviews",
   "faq",
   "booking",
-  "locations"
+  "locations",
+  "blog",
+  "instagram",
+  "trust-2",
+  "newsletter"
  ]
 }

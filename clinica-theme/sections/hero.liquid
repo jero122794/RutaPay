@@ -1,21 +1,20 @@
-<section class="hero">
-  <div class="container">
-    <div class="hero__media reveal">
-      {% render 'img', image: section.settings.image, fallback: section.settings.image_url, alt: section.settings.heading, class: 'cover' %}
-      <div class="seal" aria-hidden="true"><span>{{ section.settings.seal }}</span></div>
-    </div>
-    <div class="hero__copy center">
-      {% render 'stars' %}
-      <p class="kicker">{{ section.settings.kicker }}</p>
+<section class="hero bg-mint">
+  <div class="hero__grid">
+    <div class="hero__copy">
+      <p class="kicker">{{ section.settings.kicker }} <span class="stars stars--inline" aria-label="5 de 5">★★★★★</span></p>
       <h1 class="h1">{{ section.settings.heading | newline_to_br }}</h1>
       <p class="lead">{{ section.settings.text }}</p>
-      <a class="btn btn--primary btn--block" href="{{ section.settings.btn_url | default: '#agendar' }}">{{ section.settings.btn }} <span class="btn__arrow" aria-hidden="true">⟶</span></a>
       <ul class="checks">{% for block in section.blocks %}{% if block.type == 'check' %}<li {{ block.shopify_attributes }}>{{ block.settings.text }}</li>{% endif %}{% endfor %}</ul>
+      <a class="btn btn--primary btn--hero" href="{{ section.settings.btn_url | default: '#agendar' }}">{{ section.settings.btn }} <span class="btn__arrow" aria-hidden="true">⟶</span></a>
       {% for block in section.blocks %}{% if block.type == 'review' %}
       <figure class="review-card" {{ block.shopify_attributes }}>
-        <div class="review-card__head">{% render 'img', image: block.settings.avatar, fallback: block.settings.avatar_url, alt: block.settings.name, class: 'avatar' %}<div><strong>{{ block.settings.name }}</strong><span class="stars stars--terra" aria-label="5 de 5">★★★★★</span></div></div>
-        <blockquote>“{{ block.settings.quote }}”</blockquote>
+        {% render 'img', image: block.settings.avatar, fallback: block.settings.avatar_url, alt: block.settings.name, class: 'avatar' %}
+        <div><p class="review-card__name"><strong>{{ block.settings.name }}</strong> <span class="stars stars--terra" aria-label="5 de 5">★★★★★</span></p><blockquote>“{{ block.settings.quote }}”</blockquote></div>
       </figure>{% endif %}{% endfor %}
+    </div>
+    <div class="hero__media">
+      {% render 'img', image: section.settings.image, fallback: section.settings.image_url, alt: section.settings.heading, class: 'cover' %}
+      <div class="seal" aria-hidden="true"><span>{{ section.settings.seal }}</span></div>
     </div>
   </div>
 </section>
@@ -24,7 +23,7 @@
 {"type":"image_picker","id":"image","label":"Imagen"},{"type":"text","id":"image_url","label":"URL de imagen de respaldo"},
 {"type":"text","id":"seal","label":"Sello circular","default":"CERTIFICADOS · COFEPRIS"},
 {"type":"text","id":"kicker","label":"Línea de confianza","default":"Con la confianza de +40,000 pacientes en CDMX"},
-{"type":"textarea","id":"heading","label":"Título","default":"Tu salud en manos\nde especialistas certificados"},
+{"type":"textarea","id":"heading","label":"Título","default":"Tu Salud En Manos De Especialistas Certificados"},
 {"type":"textarea","id":"text","label":"Texto","default":"Diagnóstico el mismo día, estudios en sitio y seguimiento personalizado en Roma Norte y Polanco."},
 {"type":"text","id":"btn","label":"Botón","default":"AGENDAR CITA"},{"type":"url","id":"btn_url","label":"Enlace"}],
 "blocks":[{"type":"check","name":"Beneficio","settings":[{"type":"text","id":"text","label":"Texto","default":"Beneficio"}]},

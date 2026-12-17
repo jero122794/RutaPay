@@ -1,5 +1,5 @@
-<section class="section" id="paquetes"><div class="container">
-  <h2 class="h2 center">{{ section.settings.heading }}</h2>
+<section class="section section--white" id="paquetes"><div class="container">
+  <p class="kicker center"><span class="stars stars--inline" aria-hidden="true">★★★★★</span> {{ section.settings.kicker }}</p><h2 class="h2 center">{{ section.settings.heading }}</h2>
   <div class="pgrid">
   {%- if section.settings.collection != blank and section.settings.collection.products.size > 0 -%}
     {%- for p in section.settings.collection.products limit: section.settings.limit -%}
@@ -25,7 +25,7 @@
   </div>
 </div></section>
 {% schema %}
-{"name":"Paquetes destacados","settings":[{"type":"text","id":"heading","label":"Título","default":"Paquetes más solicitados"},{"type":"collection","id":"collection","label":"Colección (opcional)"},{"type":"range","id":"limit","label":"Máximo","min":2,"max":12,"step":2,"default":4}],
+{"name":"Paquetes destacados","settings":[{"type":"text","id":"kicker","label":"Línea","default":"Calificados por +1,200 pacientes"},{"type":"text","id":"heading","label":"Título","default":"Paquetes Más Solicitados"},{"type":"collection","id":"collection","label":"Colección (opcional)"},{"type":"range","id":"limit","label":"Máximo","min":2,"max":12,"step":2,"default":4}],
 "blocks":[{"type":"item","name":"Paquete manual","settings":[{"type":"text","id":"title","label":"Nombre","default":"Paquete"},{"type":"text","id":"price","label":"Precio","default":"$1,000"},{"type":"text","id":"compare","label":"Precio anterior"},{"type":"text","id":"save","label":"Etiqueta ahorro","default":"Ahorra 20%"},{"type":"image_picker","id":"image","label":"Imagen"},{"type":"text","id":"image_url","label":"URL de imagen"}]}],
 "presets":[{"name":"Paquetes destacados"}]}
 {% endschema %}

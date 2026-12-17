@@ -14,7 +14,7 @@
     "type": "color",
     "id": "color_bg",
     "label": "Fondo",
-    "default": "#F1F3F2"
+    "default": "#F1F6F3"
    },
    {
     "type": "color",
@@ -32,13 +32,13 @@
     "type": "color",
     "id": "color_muted",
     "label": "Texto secundario",
-    "default": "#4A4A4A"
+    "default": "#3A3A3A"
    },
    {
     "type": "color",
     "id": "color_accent",
     "label": "Botón (salvia)",
-    "default": "#7FAE91"
+    "default": "#85B49A"
    },
    {
     "type": "color",
@@ -56,19 +56,25 @@
     "type": "color",
     "id": "color_terra",
     "label": "Terracota",
-    "default": "#C9876A"
+    "default": "#D98B6A"
    },
    {
     "type": "color",
     "id": "color_peach",
     "label": "Tarjetas durazno",
-    "default": "#F7E8DC"
+    "default": "#FBEBDC"
    },
    {
     "type": "color",
     "id": "color_star",
     "label": "Estrellas",
     "default": "#E9963A"
+   },
+   {
+    "type": "color",
+    "id": "color_hover",
+    "label": "Hover de botón",
+    "default": "#7BAE92"
    }
   ]
  },
@@ -83,7 +89,17 @@
     "max": 32,
     "step": 2,
     "unit": "px",
-    "default": 24
+    "default": 8
+   },
+   {
+    "type": "range",
+    "id": "btn_radius",
+    "label": "Radio de botones",
+    "min": 0,
+    "max": 30,
+    "step": 2,
+    "unit": "px",
+    "default": 30
    }
   ]
  },
