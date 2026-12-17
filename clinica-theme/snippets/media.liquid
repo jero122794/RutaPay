@@ -1,9 +1,0 @@
-{%- comment -%} video (setting tipo video) o imagen con botón de reproducción {%- endcomment -%}
-<div class="media {{ class }}" data-media>
-  {%- if video != blank -%}
-    {{ video | video_tag: image_size: '1200x', loop: true, muted: true, playsinline: true, class: 'cover' }}
-  {%- else -%}
-    {% render 'img', image: image, fallback: fallback, alt: alt, class: 'cover' %}
-  {%- endif -%}
-  {%- if play -%}<button class="play" aria-label="Reproducir video" data-play><span aria-hidden="true">▶</span></button>{%- endif -%}
-</div>

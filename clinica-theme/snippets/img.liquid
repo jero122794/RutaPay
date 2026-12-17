@@ -1,8 +1,0 @@
-{%- comment -%} Uso: render 'img', image: x, fallback: url, alt: '', class: '' {%- endcomment -%}
-{%- if image != blank -%}
-  {{ image | image_url: width: 1600 | image_tag: loading: 'lazy', widths: '400,800,1200,1600', class: class, alt: alt }}
-{%- elsif fallback != blank -%}
-  <img src="{{ fallback }}" alt="{{ alt | escape }}" class="{{ class }}" loading="lazy" width="1200" height="1500">
-{%- else -%}
-  {{ 'image' | placeholder_svg_tag: 'placeholder' }}
-{%- endif -%}

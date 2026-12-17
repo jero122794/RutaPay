@@ -1,7 +1,0 @@
-<div class="promo">{{ section.settings.promo }} <strong>{{ section.settings.code }}</strong></div>
-<div class="announce"><div class="marquee__track">{% for i in (1..4) %}{% for block in section.blocks %}<span>{{ block.settings.icon }} {{ block.settings.text }}</span><span aria-hidden="true">|</span>{% endfor %}{% endfor %}</div></div>
-{% schema %}
-{"name":"Barras de anuncio","settings":[{"type":"text","id":"promo","label":"Promoción","default":"20% de descuento en tu primer chequeo -"},{"type":"text","id":"code","label":"Código","default":"Código: SALUD20"}],
-"blocks":[{"type":"msg","name":"Mensaje","settings":[{"type":"text","id":"icon","label":"Ícono (emoji)","default":"✚"},{"type":"text","id":"text","label":"Texto","default":"Mensaje"}]}],
-"default":{"blocks":[{"type":"msg","settings":{"icon":"🩺","text":"CONSULTA DE VALORACIÓN SIN COSTO"}},{"type":"msg","settings":{"icon":"📍","text":"ROMA NORTE Y POLANCO"}},{"type":"msg","settings":{"icon":"⭐","text":"+40,000 PACIENTES FELICES"}}]}}
-{% endschema %}

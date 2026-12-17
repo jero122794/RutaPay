@@ -1,5 +1,0 @@
-<div class="trustbar"><div class="marquee__track">{% for i in (1..6) %}{% for block in section.blocks %}<span>{{ block.settings.icon }}&nbsp;&nbsp;{{ block.settings.text }}</span><span aria-hidden="true">|</span>{% endfor %}{% endfor %}</div></div>
-{% schema %}
-{"name":"Barra de confianza","blocks":[{"type":"m","name":"Mensaje","settings":[{"type":"text","id":"icon","label":"Ícono","default":"✚"},{"type":"text","id":"text","label":"Texto","default":"Mensaje"}]}],
-"presets":[{"name":"Barra de confianza","blocks":[{"type":"m","settings":{"icon":"🩺","text":"Valoración sin costo"}},{"type":"m","settings":{"icon":"🔒","text":"Pago seguro en línea"}}]}]}
-{% endschema %}
