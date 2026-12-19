@@ -76,11 +76,12 @@ model Route {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  manager     User                @relation("RouteManager", fields: [managerId], references: [id])
-  business    Business?           @relation(fields: [businessId], references: [id])
-  clients     RouteClient[]
-  loans       Loan[]
-  balanceLogs ManagerBalanceLog[]
+  manager       User                @relation("RouteManager", fields: [managerId], references: [id])
+  business      Business?           @relation(fields: [businessId], references: [id])
+  clients       RouteClient[]
+  loans         Loan[]
+  balanceLogs   ManagerBalanceLog[]
+  cashMovements CashMovement[]
 }
 
 /// Which dashboard modules each role may access (SUPER_ADMIN bypasses in code and may edit grants).
@@ -272,6 +273,54 @@ model ManagerBalanceLog {
   route Route @relation(fields: [routeId], references: [id])
 }
 
+/// Cash book of a route. Route.balance is the running sum of `amount` (kept in the same
+/// transaction). Signed amounts: positive = cash in, negative = cash out.
+/// loanId / paymentId are plain references (no FK) so the history survives deletions.
+model CashMovement {
+  id           String           @id @default(cuid())
+  routeId      String
+  kind         CashMovementKind
+  amount       Decimal          @db.Decimal(12, 2)
+  /// Bogotá calendar day (YYYY-MM-DD) the movement belongs to (daily close).
+  businessDate String
+  occurredAt   DateTime         @default(now())
+  loanId       String?
+  paymentId    String?
+  balanceLogId String?          @unique
+  /// For CORRECTION: the manual movement it cancels.
+  correctsId   String?          @unique
+  description  String?
+  createdById  String?
+  createdAt    DateTime         @default(now())
+
+  route Route @relation(fields: [routeId], references: [id])
+
+  @@unique([kind, loanId])
+  @@unique([kind, paymentId])
+  @@index([routeId, businessDate])
+}
+
+enum CashMovementKind {
+  /// Rebuild only: part of the legacy Route.balance not explained by any credit record.
+  OPENING_BALANCE
+  /// Admin injects cash into the route.
+  ADMIN_CREDIT
+  /// Collector hands cash to the admin.
+  ADMIN_WITHDRAWAL
+  /// Principal handed to the client when the loan is created.
+  LOAN_DISBURSEMENT
+  /// Loan deleted (no payments): disbursed principal comes back.
+  LOAN_DISBURSEMENT_REVERSAL
+  /// Cash payment received (transfers go to the business account, not here).
+  PAYMENT_COLLECTION
+  /// A cash payment was reversed.
+  PAYMENT_REVERSAL
+  /// Route expense (fuel, etc.).
+  EXPENSE
+  /// Cancels a manual movement (credit, withdrawal, expense) registered by mistake.
+  CORRECTION
+}
+
 enum BalanceType {
   CREDIT
   DEBIT
@@ -290,6 +339,8 @@ model LiquidationReview {
   businessDate String
   status       LiquidationReviewStatus
   managerNote  String?
+  /// Cash the collector physically counted at close (COP). Compared with the expected balance.
+  countedCash  Decimal?                @db.Decimal(12, 2)
   submittedAt  DateTime                @default(now())
   reviewedAt   DateTime?
   reviewedById String?
