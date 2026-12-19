@@ -59,10 +59,6 @@ export interface PostMovementInput {
 
 /** Writes a movement and moves Route.balance by the same amount, in the caller's transaction. */
 export const postCashMovement = async (tx: Tx, input: PostMovementInput) => {
-  // (kind, loanId) is unique: only loan-level kinds may carry a loanId.
-  if (input.loanId && input.kind !== "LOAN_DISBURSEMENT" && input.kind !== "LOAN_DISBURSEMENT_REVERSAL") {
-    throw new Error(`CashMovement ${input.kind} must not carry loanId (unique per loan).`);
-  }
   const occurredAt = input.occurredAt ?? new Date();
   const movement = await tx.cashMovement.create({
     data: {
@@ -358,8 +354,7 @@ const collectMissing = async (routeIds: string[]): Promise<Map<string, MissingMo
     })
   ]);
 
-  // paymentId first: early payment movements may also carry a loanId.
-  const have = new Set(existing.map((e) => `${e.kind}:${e.paymentId ?? e.balanceLogId ?? e.loanId}`));
+  const have = new Set(existing.map((e) => `${e.kind}:${e.balanceLogId ?? e.loanId ?? e.paymentId}`));
   const haveLog = new Set(existing.filter((e) => e.balanceLogId).map((e) => e.balanceLogId!));
   const out = new Map<string, MissingMovement[]>(routeIds.map((id) => [id, []]));
   const push = (m: MissingMovement): void => {

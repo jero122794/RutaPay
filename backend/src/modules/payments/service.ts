@@ -267,9 +267,8 @@ export const createPayment = async (
         routeId: schedule.loan.routeId,
         kind: "PAYMENT_COLLECTION",
         amount: input.amount,
-        // No loanId here: CashMovement is unique on (kind, loanId), which allows only one
-        // movement per loan for a kind. A loan has many payments; paymentId identifies them.
         paymentId: createdPayment.id,
+        loanId: input.loanId,
         createdById: actorId
       });
     }
@@ -448,6 +447,7 @@ export const reversePayment = async (
         kind: "PAYMENT_REVERSAL",
         amount: -Math.round(Number(collection.amount.toString())),
         paymentId: payment.id,
+        loanId: payment.loanId,
         createdById: actorId,
         description: sanitizePlainText(input.reason) ?? null
       });
