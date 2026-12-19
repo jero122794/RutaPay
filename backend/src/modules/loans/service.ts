@@ -3,7 +3,6 @@ import { BusinessError } from "../../shared/business-error.js";
 import type { LoanStatus, Prisma } from "@prisma/client";
 import { calculateLoan } from "../../shared/loan-calculator.js";
 import { installmentInterestPortionCOP } from "../../shared/late-penalty.js";
-import { assertCashAvailable, lockRouteRow, postCashMovement } from "../treasury/cash-book.service.js";
 import { applyInstallmentLateCharge, installmentChargeEligibility } from "./late-charges.service.js";
 import { assertLoanAccessForActor, loanRowWithoutRoute } from "../../shared/loan-ownership.js";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
@@ -236,10 +235,6 @@ export const createLoan = async (
   );
 
   const createdLoan = await prisma.$transaction(async (tx) => {
-    // The principal leaves the route's cash: never lend more than the route holds.
-    await lockRouteRow(tx, input.routeId);
-    await assertCashAvailable(tx, input.routeId, input.principal, "prestar este monto");
-
     const loan = await tx.loan.create({
       data: {
         routeId: input.routeId,
@@ -275,14 +270,6 @@ export const createLoan = async (
           status: "PENDING" as const
         };
       })
-    });
-
-    await postCashMovement(tx, {
-      routeId: input.routeId,
-      kind: "LOAN_DISBURSEMENT",
-      amount: -input.principal,
-      loanId: loan.id,
-      createdById: actorId
     });
 
     return loan;
@@ -350,22 +337,6 @@ export const deleteLoan = async (
   }
 
   await prisma.$transaction(async (tx) => {
-    const loan = await tx.loan.findUniqueOrThrow({ where: { id }, select: { routeId: true, principal: true } });
-    await lockRouteRow(tx, loan.routeId);
-    // Give the disbursed principal back to the route cash (only if it was booked).
-    const disbursed = await tx.cashMovement.findUnique({
-      where: { kind_loanId: { kind: "LOAN_DISBURSEMENT", loanId: id } }
-    });
-    if (disbursed) {
-      await postCashMovement(tx, {
-        routeId: disbursed.routeId,
-        kind: "LOAN_DISBURSEMENT_REVERSAL",
-        amount: -Math.round(Number(disbursed.amount.toString())),
-        loanId: id,
-        createdById: actorId,
-        description: "Préstamo eliminado"
-      });
-    }
     await tx.paymentSchedule.deleteMany({ where: { loanId: id } });
     await tx.loan.delete({ where: { id } });
   });

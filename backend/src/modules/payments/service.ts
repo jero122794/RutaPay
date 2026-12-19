@@ -3,7 +3,6 @@ import { BusinessError } from "../../shared/business-error.js";
 import type { Prisma } from "@prisma/client";
 import { bogotaDayBoundsUtc, getBogotaTodayYmd } from "../../shared/bogota-day.js";
 import { lockLoanRow } from "../loans/late-charges.service.js";
-import { postCashMovement } from "../treasury/cash-book.service.js";
 import { assertLoanAccessForActor } from "../../shared/loan-ownership.js";
 import { sanitizePlainText } from "../../shared/sanitize.js";
 import type { PaginationQuery } from "../../shared/pagination.schema.js";
@@ -177,7 +176,7 @@ export const createPayment = async (
 
     const schedule = await tx.paymentSchedule.findUnique({
       where: { id: input.scheduleId },
-      include: { loan: { select: { status: true, routeId: true } } }
+      include: { loan: { select: { status: true } } }
     });
 
     if (!schedule || schedule.loanId !== input.loanId) {
@@ -260,19 +259,6 @@ export const createPayment = async (
       },
       include: paymentInclude
     });
-
-    // Cash collected enters the route's cash book; transfers go to the business account.
-    if (input.method === "CASH") {
-      await postCashMovement(tx, {
-        routeId: schedule.loan.routeId,
-        kind: "PAYMENT_COLLECTION",
-        amount: input.amount,
-        // No loanId here: CashMovement is unique on (kind, loanId), which allows only one
-        // movement per loan for a kind. A loan has many payments; paymentId identifies them.
-        paymentId: createdPayment.id,
-        createdById: actorId
-      });
-    }
 
     // If all installments of the loan are now PAID, mark the loan as COMPLETED.
     const nonPaidSchedulesCount = await tx.paymentSchedule.count({
@@ -437,21 +423,6 @@ export const reversePayment = async (
       },
       include: paymentInclude
     });
-
-    // Take the reversed cash out of the route's book (only if its collection was booked).
-    const collection = await tx.cashMovement.findUnique({
-      where: { kind_paymentId: { kind: "PAYMENT_COLLECTION", paymentId: payment.id } }
-    });
-    if (collection) {
-      await postCashMovement(tx, {
-        routeId: collection.routeId,
-        kind: "PAYMENT_REVERSAL",
-        amount: -Math.round(Number(collection.amount.toString())),
-        paymentId: payment.id,
-        createdById: actorId,
-        description: sanitizePlainText(input.reason) ?? null
-      });
-    }
 
     // Only a COMPLETED loan reopens to ACTIVE. DEFAULTED / RESTRUCTURED are manual
     // admin decisions and must not be silently undone by a reversal.

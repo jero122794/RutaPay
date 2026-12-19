@@ -11,7 +11,6 @@ import { getEffectiveRoles, pickPrimaryRole } from "../../../../lib/effective-ro
 import { useAuthStore, type UserRole } from "../../../../store/authStore";
 import { parseApiDateString } from "../../../../lib/bogota";
 import { formatCOP } from "../../../../lib/formatters";
-import CashBookPanel from "../../../../components/treasury/CashBookPanel";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, type PageSize } from "../../../../lib/page-size";
 
 interface RouteDetailResponse {
@@ -578,14 +577,6 @@ const RouteDetailPage = (): JSX.Element => {
               </>
             )}
           </section>
-
-          {(user?.modules?.includes("TREASURY") ?? false) ? (
-            <CashBookPanel
-              routeId={routeId}
-              canRegisterExpense
-              isAdmin={role === "ADMIN" || role === "SUPER_ADMIN"}
-            />
-          ) : null}
         </>
       ) : null}
     </section>

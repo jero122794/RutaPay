@@ -103,7 +103,7 @@ Al abrir un cliente verás:
    - Fecha del último pago
 5. Haz clic en **Crear préstamo**.
 
-> No se puede prestar más del efectivo que tiene la ruta en caja. Si no alcanza, pide al administrador que acredite la ruta.
+> Antes de crear, verifica que tu ruta tenga saldo suficiente para cubrir el capital prestado.
 
 ### 5.3 Ver plan de cuotas de un préstamo
 1. Abre el préstamo.
@@ -154,39 +154,31 @@ En el préstamo verás el botón **Aplicar recargo** en las cuotas vencidas y la
 
 ---
 
-## 7. Caja y Cierre Diario (Tesorería)
+## 7. Liquidación Diaria (Tesorería)
 
-### Cómo funciona la caja de una ruta
+La liquidación es el cierre del día que envías al administrador para que verifique tu gestión.
 
-Cada ruta tiene un **libro de caja**: todo el efectivo que entra o sale queda registrado y el saldo es la suma del libro.
+### 7.1 Ver mi liquidación del día
+1. Ve al menú **Tesorería**.
+2. Verás el resumen de hoy:
+   - Capital que te asignaron desde el inicio
+   - Efectivo que tienes actualmente
+   - Lo que cobraste hoy
+   - Lo que prestaste hoy
+   - Cuotas en mora sin pagar
+   - Disponible para seguir prestando
 
-| Movimiento | Efecto en la caja |
-|------------|-------------------|
-| Crédito del administrador | Entra |
-| Cobro en efectivo | Entra (se puede volver a prestar) |
-| Préstamo desembolsado | Sale (no se puede prestar más de lo que hay en caja) |
-| Gasto de ruta (gasolina, viáticos) | Sale |
-| Entrega al administrador | Sale |
-| Cobro anulado / préstamo eliminado | Se devuelve automáticamente |
+### 7.2 Enviar la liquidación al administrador
+1. En la pantalla de Tesorería, haz clic en **Enviar liquidación**.
+2. Puedes agregar una nota (ej: "Cliente García pagó la cuota vencida").
+3. Haz clic en **Confirmar envío**.
 
-- Los pagos por **transferencia** van a la cuenta del negocio: **no** entran a la caja del encargado.
-- El libro se ve en el detalle de cada ruta, sección **Libro de caja**, con filtros por fecha y saldo después de cada movimiento.
+> La liquidación queda en estado **ENVIADA**. El administrador la revisará y la aprobará o rechazará.
 
-### 7.1 Registrar un gasto
-En el detalle de tu ruta, sección **Libro de caja**, haz clic en **Gasto**, escribe el monto y el concepto. No puede superar el efectivo en caja.
-
-### 7.2 Enviar el cierre del día
-1. Ve al menú **Tesorería**, sección **Cierre de caja del día**.
-2. Revisa el resumen: caja al iniciar el día, cobros en efectivo, préstamos, gastos, créditos y entregas, y la **caja esperada al cierre**.
-3. Cuenta el efectivo que tienes en mano y escríbelo en **Efectivo contado**.
-4. Si hay faltante o sobrante, el sistema te lo muestra y debes explicarlo en la nota.
-5. Haz clic en **Enviar cierre del día**.
-
-> Las transferencias del día se muestran aparte: no las cuentes en tu efectivo.
-
-### 7.3 Si el administrador rechaza el cierre
-1. Verás el motivo del rechazo.
-2. Corrige lo necesario (por ejemplo, registra un gasto que faltaba) y vuelve a enviar el cierre.
+### 7.3 Si el administrador rechaza la liquidación
+1. Verás una notificación con el motivo del rechazo.
+2. Revisa la nota del administrador.
+3. Corrige lo necesario y vuelve a enviar la liquidación.
 
 ---
 

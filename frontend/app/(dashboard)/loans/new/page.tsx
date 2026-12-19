@@ -4,7 +4,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useToast } from "../../../../components/ui/Toast";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -72,7 +71,6 @@ type CreateLoanFormData = z.infer<typeof createLoanFormSchema>;
 
 const LoansNewPageInner = (): JSX.Element => {
   const router = useRouter();
-  const toast = useToast();
   const searchParams = useSearchParams();
   const user = useAuthStore((state) => state.user);
   const hasAuthHydrated = useAuthStore((state) => state.hasAuthHydrated);
@@ -232,8 +230,6 @@ const LoansNewPageInner = (): JSX.Element => {
       router.push(`/loans/${created.id}`);
     } catch (error) {
       const message = getErrorMessage(error);
-      // e.g. "Caja insuficiente…": not a client problem, so also show it prominently.
-      toast.error("No se creó el préstamo", message);
       form.setError("clientId", { type: "manual", message });
     }
   };

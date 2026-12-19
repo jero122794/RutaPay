@@ -11,10 +11,6 @@ import { DEFAULT_PAGE_SIZE, type PageSize } from "../../../lib/page-size";
 import { getEffectiveRoles, pickPrimaryRole } from "../../../lib/effective-roles";
 import { useAuthStore, type UserRole } from "../../../store/authStore";
 import { formatCOP } from "../../../lib/formatters";
-import Button from "../../../components/ui/Button";
-import { useConfirm } from "../../../components/ui/ConfirmDialog";
-import { useToast } from "../../../components/ui/Toast";
-import CashRebuildPanel from "../../../components/treasury/CashRebuildPanel";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -70,36 +66,14 @@ interface LiquidationResponse {
   };
   byRoute: LiquidationRouteRow[];
   byFrequency: LiquidationFrequencyRow[];
-  cashDay: CashDaySummary;
-  transfersOnDate: number;
-  pendingRebuildItems: number;
 }
 
 type LiquidationReviewStatus = "NOT_SUBMITTED" | "SUBMITTED" | "APPROVED" | "REJECTED";
-
-interface CashDaySummary {
-  opening: number;
-  collections: number;
-  reversals: number;
-  disbursements: number;
-  disbursementReversals: number;
-  credits: number;
-  withdrawals: number;
-  expenses: number;
-  corrections: number;
-  closing: number;
-}
 
 interface LiquidationReviewRow {
   managerId: string;
   managerName: string;
   businessDate: string;
-  expectedCash: number;
-  countedCash: number | null;
-  cashDifference: number | null;
-  transfersOnDate: number;
-  expensesOnDate: number;
-  cashDay: CashDaySummary;
   collectedOnDate: number;
   lentPrincipalOnDate: number;
   netCashflowDay: number;
@@ -314,7 +288,7 @@ const LiquidationDashboard = ({ data }: LiquidationDashboardProps): JSX.Element 
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-xl border border-border bg-bg p-4">
-          <p className="text-xs uppercase tracking-wider text-textSecondary">Crédito neto del admin</p>
+          <p className="text-xs uppercase tracking-wider text-textSecondary">Balance asignado (hist.)</p>
           <p className="mt-2 text-lg font-semibold">{formatCOP(data.assignedBalance)}</p>
         </div>
         <div className="rounded-xl border border-border bg-bg p-4">
@@ -322,7 +296,7 @@ const LiquidationDashboard = ({ data }: LiquidationDashboardProps): JSX.Element 
           <p className="mt-2 text-lg font-semibold">{formatCOP(data.currentBalance)}</p>
         </div>
         <div className="rounded-xl border border-border bg-bg p-4">
-          <p className="text-xs uppercase tracking-wider text-textSecondary">Recaudo en efectivo (hist.)</p>
+          <p className="text-xs uppercase tracking-wider text-textSecondary">Recaudo histórico</p>
           <p className="mt-2 text-lg font-semibold">{formatCOP(data.recoveredPayments)}</p>
         </div>
         <div className="rounded-xl border border-border bg-bg p-4">
@@ -330,7 +304,7 @@ const LiquidationDashboard = ({ data }: LiquidationDashboardProps): JSX.Element 
           <p className="mt-2 text-lg font-semibold">{formatCOP(data.activePortfolio)}</p>
         </div>
         <div className="rounded-xl border border-border bg-bg p-4">
-          <p className="text-xs uppercase tracking-wider text-textSecondary">Efectivo a rendir</p>
+          <p className="text-xs uppercase tracking-wider text-textSecondary">A devolver (referencial)</p>
           <p className="mt-2 text-lg font-semibold text-success">{formatCOP(data.amountToReturn)}</p>
         </div>
       </div>
@@ -548,9 +522,6 @@ const TreasuryPage = (): JSX.Element => {
   const [reviewPage, setReviewPage] = useState(1);
   const [reviewLimit, setReviewLimit] = useState<PageSize>(DEFAULT_PAGE_SIZE);
   const [managerCloseNote, setManagerCloseNote] = useState("");
-  const [countedCashInput, setCountedCashInput] = useState("");
-  const confirm = useConfirm();
-  const toast = useToast();
   const [search, setSearch] = useState("");
 
   const liquidationSubjectId = isAdminView ? selectedManagerId : user?.id ?? "";
@@ -685,18 +656,11 @@ const TreasuryPage = (): JSX.Element => {
       const note = managerCloseNote.trim();
       const response = await api.post<{ data: LiquidationReviewRow }>("/treasury/liquidation-reviews/submit", {
         date: liquidationDate,
-        managerNote: note.length > 0 ? note : undefined,
-        countedCash: Number(countedCashInput.replace(/\D/g, ""))
+        managerNote: note.length > 0 ? note : undefined
       });
       return response.data;
     },
-    onError: (error) => toast.error("No se envió el cierre", getErrorMessage(error)),
-    onSuccess: async (res) => {
-      const diff = res.data.cashDifference ?? 0;
-      toast.success(
-        "Cierre enviado",
-        diff === 0 ? "La caja cuadra." : diff < 0 ? `Faltante de ${formatCOP(-diff)}.` : `Sobrante de ${formatCOP(diff)}.`
-      );
+    onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["treasury-liquidation-review-me"] }),
         queryClient.invalidateQueries({ queryKey: ["treasury-liquidation-reviews"] }),
@@ -716,20 +680,6 @@ const TreasuryPage = (): JSX.Element => {
       ]);
     }
   });
-
-  const approveWithCheck = async (row: LiquidationReviewRow): Promise<void> => {
-    const diff = row.cashDifference ?? 0;
-    if (diff !== 0) {
-      const result = await confirm({
-        title: `¿Aprobar con ${diff < 0 ? "faltante" : "sobrante"} de ${formatCOP(Math.abs(diff))}?`,
-        description: `Caja esperada ${formatCOP(row.expectedCash)} · contado ${formatCOP(row.countedCash ?? 0)}.${row.managerNote ? ` Nota del encargado: "${row.managerNote}"` : ""}`,
-        confirmLabel: "Aprobar igual",
-        tone: "danger"
-      });
-      if (!result.confirmed) return;
-    }
-    approveLiquidationReviewMutation.mutate(row.managerId);
-  };
 
   const rejectLiquidationReviewMutation = useMutation({
     mutationFn: async (payload: { managerId: string; reason: string }): Promise<void> => {
@@ -793,18 +743,15 @@ const TreasuryPage = (): JSX.Element => {
 
   const rmLiquidation = liquidationDetailQuery.data?.data ?? null;
   const rmReview = myLiquidationReviewQuery.data?.data ?? null;
-
-  useEffect(() => {
-    if (rmReview?.countedCash !== null && rmReview?.countedCash !== undefined) {
-      setCountedCashInput(String(rmReview.countedCash));
-      if (rmReview.managerNote) setManagerCloseNote(rmReview.managerNote);
-    }
-  }, [rmReview?.countedCash, rmReview?.managerNote]);
   const rmCanSubmit =
     Boolean(rmLiquidation) &&
     rmReview?.reviewStatus !== "APPROVED" &&
     !submitLiquidationReviewMutation.isPending;
 
+  const closeTaskDataReady = Boolean(rmLiquidation);
+  const closeTaskNoteReady = managerCloseNote.trim().length > 0;
+  const closeTaskSubmitted = rmReview?.reviewStatus === "SUBMITTED" || rmReview?.reviewStatus === "APPROVED";
+  const closeAllTasksDone = closeTaskDataReady && closeTaskNoteReady && closeTaskSubmitted;
 
   const rmFrequencyBars = useMemo(() => {
     const rows = rmLiquidation?.byFrequency ?? [];
@@ -1109,10 +1056,8 @@ const TreasuryPage = (): JSX.Element => {
                           const dot = RM_ROUTE_DOT_COLORS[i % RM_ROUTE_DOT_COLORS.length] ?? "bg-primary";
                           const neg = r.cashInRoute < 0;
                           return (
-                            <Link
+                            <div
                               key={r.routeId}
-                              href={`/routes/${r.routeId}#libro-caja`}
-                              title="Ver libro de caja"
                               className="flex items-center justify-between rounded-2xl p-4 transition-colors hover:bg-surface-bright"
                             >
                               <div className="flex items-center gap-4">
@@ -1127,7 +1072,7 @@ const TreasuryPage = (): JSX.Element => {
                               >
                                 {formatCOP(r.cashInRoute)}
                               </span>
-                            </Link>
+                            </div>
                           );
                         })
                       )}
@@ -1253,126 +1198,113 @@ const TreasuryPage = (): JSX.Element => {
                       <span className="material-symbols-outlined text-tertiary" aria-hidden>
                         task_alt
                       </span>
-                      <h4 className="headline text-lg font-bold">Cierre de caja del día</h4>
+                      <h4 className="headline text-lg font-bold">Tareas de cierre</h4>
                     </div>
 
-                    {(() => {
-                      const day = rmLiquidation.cashDay;
-                      const counted = countedCashInput ? Number(countedCashInput.replace(/\D/g, "")) : null;
-                      const diff = counted === null ? null : counted - day.closing;
-                      const lines: { label: string; value: number }[] = [
-                        { label: "Caja al iniciar el día", value: day.opening },
-                        { label: "Cobros en efectivo", value: day.collections + day.reversals },
-                        { label: "Préstamos desembolsados", value: day.disbursements + day.disbursementReversals },
-                        { label: "Gastos de ruta", value: day.expenses },
-                        { label: "Créditos del administrador", value: day.credits },
-                        { label: "Entregas al administrador", value: day.withdrawals },
-                        { label: "Correcciones", value: day.corrections }
-                      ].filter((l, i) => i === 0 || l.value !== 0);
-                      const locked = rmReview?.reviewStatus === "APPROVED";
-                      return (
-                        <div className="space-y-5">
-                          {rmLiquidation.pendingRebuildItems > 0 ? (
-                            <p className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-xs text-on-surface">
-                              El libro de caja aún no incluye movimientos históricos. Pide a un administrador que lo recalcule
-                              en Tesorería; mientras tanto la caja esperada puede no coincidir.
-                            </p>
-                          ) : null}
-                          <dl className="divide-y divide-white/5 overflow-hidden rounded-2xl border border-white/5 bg-surface-container-low">
-                            {lines.map((l) => (
-                              <div key={l.label} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                                <dt className="text-on-surface-variant">{l.label}</dt>
-                                <dd
-                                  className={`font-semibold tabular-nums ${l.label.startsWith("Caja") ? "text-on-surface" : l.value >= 0 ? "text-primary" : "text-error"}`}
-                                >
-                                  {l.label.startsWith("Caja") || l.value < 0 ? "" : "+"}
-                                  {formatCOP(l.value)}
-                                </dd>
-                              </div>
-                            ))}
-                            <div className="flex items-center justify-between bg-surface-container px-4 py-3">
-                              <dt className="text-sm font-bold text-on-surface">Caja esperada al cierre</dt>
-                              <dd className={`font-headline text-lg font-extrabold tabular-nums ${day.closing < 0 ? "text-error" : "text-on-surface"}`}>
-                                {formatCOP(day.closing)}
-                              </dd>
-                            </div>
-                          </dl>
-                          {rmLiquidation.transfersOnDate > 0 ? (
-                            <p className="text-xs text-on-surface-variant">
-                              Transferencias del día: <span className="font-semibold text-on-surface">{formatCOP(rmLiquidation.transfersOnDate)}</span>{" "}
-                              (van a la cuenta del negocio, no se cuentan en tu caja).
-                            </p>
-                          ) : null}
+                    <div className="mb-8 space-y-3">
+                      <div
+                        className={[
+                          "flex items-center gap-3 rounded-xl p-3",
+                          closeTaskDataReady
+                            ? "border border-primary/20 bg-surface-container-low"
+                            : "border border-outline-variant/10 bg-surface-container-low opacity-60"
+                        ].join(" ")}
+                      >
+                        <span
+                          className="material-symbols-outlined text-xl"
+                          aria-hidden
+                          style={{ fontVariationSettings: closeTaskDataReady ? "'FILL' 1" : "'FILL' 0" }}
+                        >
+                          {closeTaskDataReady ? "check_circle" : "radio_button_unchecked"}
+                        </span>
+                        <span className="text-sm font-medium text-on-surface">
+                          Liquidación calculada
+                        </span>
+                      </div>
 
-                          <label className="block">
-                            <span className="mb-2 block text-xs font-bold uppercase text-on-surface-variant">
-                              Efectivo contado <span className="text-error">*</span>
-                            </span>
-                            <input
-                              inputMode="numeric"
-                              disabled={locked}
-                              value={countedCashInput ? Number(countedCashInput).toLocaleString("es-CO") : ""}
-                              onChange={(e) => setCountedCashInput(e.target.value.replace(/\D/g, ""))}
-                              placeholder="Cuenta el efectivo que tienes en mano"
-                              className="w-full rounded-2xl border border-outline-variant/10 bg-surface-container-lowest px-4 py-3 font-headline text-xl font-extrabold tabular-nums text-on-surface outline-none transition-colors hover:border-primary/20 focus:border-primary/50"
-                            />
-                          </label>
-                          {diff !== null ? (
-                            <p
-                              className={[
-                                "rounded-xl px-4 py-3 text-sm font-bold",
-                                diff === 0 ? "bg-primary/10 text-primary" : "bg-error/10 text-error"
-                              ].join(" ")}
-                            >
-                              {diff === 0
-                                ? "La caja cuadra."
-                                : diff < 0
-                                  ? `Faltante de ${formatCOP(-diff)}. Revisa antes de enviar o explícalo en la nota.`
-                                  : `Sobrante de ${formatCOP(diff)}. Revisa antes de enviar o explícalo en la nota.`}
-                            </p>
-                          ) : null}
+                      <div
+                        className={[
+                          "flex items-center gap-3 rounded-xl p-3",
+                          closeTaskNoteReady
+                            ? "border border-primary/20 bg-surface-container-low"
+                            : "border border-outline-variant/10 bg-surface-container-low opacity-60"
+                        ].join(" ")}
+                      >
+                        <span
+                          className="material-symbols-outlined text-xl"
+                          aria-hidden
+                          style={{ fontVariationSettings: closeTaskNoteReady ? "'FILL' 1" : "'FILL' 0" }}
+                        >
+                          {closeTaskNoteReady ? "check_circle" : "radio_button_unchecked"}
+                        </span>
+                        <span className="text-sm font-medium text-on-surface">
+                          Nota para administración
+                        </span>
+                      </div>
 
-                          <label className="block">
-                            <span className="mb-2 block text-xs font-bold uppercase text-on-surface-variant">
-                              Nota para administración{diff !== null && diff !== 0 ? <span className="text-error"> *</span> : null}
-                            </span>
-                            <textarea
-                              className="w-full rounded-2xl border border-outline-variant/10 bg-surface-container-lowest px-4 py-3 text-sm text-on-surface outline-none transition-colors hover:border-primary/20 focus:border-primary/50"
-                              rows={3}
-                              value={managerCloseNote}
-                              onChange={(e) => setManagerCloseNote(e.target.value)}
-                              disabled={locked}
-                            />
-                          </label>
+                      <div
+                        className={[
+                          "flex items-center gap-3 rounded-xl p-3",
+                          closeTaskSubmitted
+                            ? "border border-primary/20 bg-surface-container-low"
+                            : "border border-outline-variant/10 bg-surface-container-low opacity-60"
+                        ].join(" ")}
+                      >
+                        <span
+                          className="material-symbols-outlined text-xl"
+                          aria-hidden
+                          style={{ fontVariationSettings: closeTaskSubmitted ? "'FILL' 1" : "'FILL' 0" }}
+                        >
+                          {closeTaskSubmitted ? "check_circle" : "radio_button_unchecked"}
+                        </span>
+                        <span className="text-sm font-medium text-on-surface">Cierre enviado</span>
+                      </div>
+                    </div>
 
-                          <Button
-                            size="lg"
-                            fullWidth
-                            loading={submitLiquidationReviewMutation.isPending}
-                            loadingText="Enviando…"
-                            disabled={
-                              !rmCanSubmit ||
-                              counted === null ||
-                              (diff !== null && diff !== 0 && managerCloseNote.trim().length === 0)
-                            }
-                            onClick={() => submitLiquidationReviewMutation.mutate()}
-                            leftIcon={<span className="material-symbols-outlined" aria-hidden>send</span>}
-                          >
-                            {rmReview?.reviewStatus === "SUBMITTED" ? "Actualizar cierre enviado" : "Enviar cierre del día"}
-                          </Button>
+                    <button
+                      type="button"
+                      disabled={!rmCanSubmit || !closeTaskDataReady || !closeTaskNoteReady}
+                      className={[
+                        "flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-sm font-bold transition-all",
+                        !rmCanSubmit || !closeTaskDataReady || !closeTaskNoteReady
+                          ? "cursor-not-allowed bg-gradient-to-br from-primary/40 to-primary-container/40 text-on-primary/60"
+                          : "bg-primary text-on-primary shadow-xl active:scale-[0.98]"
+                      ].join(" ")}
+                      onClick={() => submitLiquidationReviewMutation.mutate()}
+                    >
+                      <span className="material-symbols-outlined" aria-hidden>
+                        send
+                      </span>
+                      {submitLiquidationReviewMutation.isPending
+                        ? rmReview?.reviewStatus === "SUBMITTED"
+                          ? "Guardando…"
+                          : "Enviando…"
+                        : rmReview?.reviewStatus === "SUBMITTED"
+                          ? "Actualizar nota del envío"
+                          : "Enviar liquidación diaria"}
+                    </button>
+                    <p className="mt-3 text-center text-[10px] uppercase tracking-wider text-on-surface-variant">
+                      {closeAllTasksDone ? "Listo: enviado para revisión" : "Completa las tareas para habilitar"}
+                    </p>
 
-                          {rmReview && rmReview.countedCash !== null && rmReview.reviewStatus !== "NOT_SUBMITTED" ? (
-                            <p className="text-center text-xs text-on-surface-variant">
-                              Enviado: contaste {formatCOP(rmReview.countedCash)}
-                              {rmReview.cashDifference ? ` (descuadre ${formatCOP(rmReview.cashDifference)})` : " (cuadra)"}
-                            </p>
-                          ) : null}
-                          {rmReview?.reviewStatus === "REJECTED" && rmReview.reviewNote ? (
-                            <p className="text-xs text-warning">Rechazado: {rmReview.reviewNote}</p>
-                          ) : null}
-                        </div>
-                      );
-                    })()}
+                    <div className="mt-6">
+                      <label className="mb-2 block text-xs font-bold uppercase text-on-surface-variant">
+                        Nota para administración
+                      </label>
+                      <textarea
+                        className="w-full rounded-2xl border border-outline-variant/10 bg-surface-container-lowest px-4 py-3 text-sm text-on-surface focus:ring-1 focus:ring-primary/40"
+                        rows={3}
+                        value={managerCloseNote}
+                        onChange={(e) => setManagerCloseNote(e.target.value)}
+                        disabled={rmReview?.reviewStatus === "APPROVED"}
+                      />
+                      {submitLiquidationReviewMutation.isError ? (
+                        <p className="mt-2 text-sm text-error">{getErrorMessage(submitLiquidationReviewMutation.error)}</p>
+                      ) : null}
+                      {rmReview?.reviewStatus === "REJECTED" && rmReview.reviewNote ? (
+                        <p className="mt-2 text-xs text-warning">Rechazado: {rmReview.reviewNote}</p>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1404,7 +1336,6 @@ const TreasuryPage = (): JSX.Element => {
 
       {isAdminView ? (
         <div className="space-y-8">
-          <CashRebuildPanel />
           <input
             ref={adminDateInputRef}
             type="date"
@@ -1741,27 +1672,13 @@ const TreasuryPage = (): JSX.Element => {
                           <p className={`text-xs font-bold ${netTone}`}>{formatCOP(row.netCashflowDay)}</p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between rounded-xl bg-surface-container px-3 py-2 text-xs">
-                        <span className="text-on-surface-variant">
-                          Caja esperada <span className="font-bold tabular-nums text-on-surface">{formatCOP(row.expectedCash)}</span>
-                        </span>
-                        {row.countedCash === null ? (
-                          <span className="text-on-surface-variant">Sin contar</span>
-                        ) : (
-                          <span className={`font-bold ${row.cashDifference ? "text-error" : "text-primary"}`}>
-                            {row.cashDifference
-                              ? `${row.cashDifference < 0 ? "Faltan" : "Sobran"} ${formatCOP(Math.abs(row.cashDifference))}`
-                              : "Cuadra"}
-                          </span>
-                        )}
-                      </div>
                       {row.reviewStatus === "SUBMITTED" ? (
                         <div className="flex flex-wrap gap-2 pt-1">
                           <button
                             type="button"
                             disabled={approveLiquidationReviewMutation.isPending}
                             className="flex-1 rounded-lg border border-success py-2 text-xs font-semibold text-success hover:bg-success/10 disabled:opacity-50"
-                            onClick={() => void approveWithCheck(row)}
+                            onClick={() => approveLiquidationReviewMutation.mutate(row.managerId)}
                           >
                             Aprobar
                           </button>
@@ -1769,17 +1686,13 @@ const TreasuryPage = (): JSX.Element => {
                             type="button"
                             disabled={rejectLiquidationReviewMutation.isPending}
                             className="flex-1 rounded-lg border border-danger py-2 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
-                            onClick={async () => {
-                              const result = await confirm({
-                                title: `¿Rechazar el cierre de ${row.managerName}?`,
-                                description: "El encargado verá el motivo y podrá enviar el cierre de nuevo.",
-                                confirmLabel: "Rechazar cierre",
-                                tone: "danger",
-                                reasonLabel: "Motivo del rechazo",
-                                reasonRequired: true
+                            onClick={() => {
+                              const reason = window.prompt("Motivo del rechazo (obligatorio)");
+                              if (!reason || reason.trim().length < 3) return;
+                              rejectLiquidationReviewMutation.mutate({
+                                managerId: row.managerId,
+                                reason: reason.trim()
                               });
-                              if (!result.confirmed || result.reason.length < 3) return;
-                              rejectLiquidationReviewMutation.mutate({ managerId: row.managerId, reason: result.reason });
                             }}
                           >
                             Rechazar
@@ -1803,8 +1716,8 @@ const TreasuryPage = (): JSX.Element => {
                         <th className="px-6 py-4 text-right">Recaudo día</th>
                         <th className="px-6 py-4 text-right">Préstamos</th>
                         <th className="px-6 py-4 text-right">Neto día</th>
-                        <th className="px-6 py-4 text-right">Caja esperada</th>
-                        <th className="px-6 py-4 text-right">Contado</th>
+                        <th className="px-6 py-4 text-right">Caja ruta</th>
+                        <th className="px-6 py-4 text-right">Disp. préstamo</th>
                         <th className="px-6 py-4">Estado</th>
                         <th className="px-6 py-4 text-center">Acciones</th>
                       </tr>
@@ -1834,24 +1747,9 @@ const TreasuryPage = (): JSX.Element => {
                             <td className="px-6 py-4 font-headline text-sm font-bold text-primary">
                               {formatCOP(row.netCashflowDay)}
                             </td>
-                            <td className="px-6 py-4 text-right font-headline text-sm tabular-nums text-on-surface">
-                              {formatCOP(row.expectedCash)}
-                            </td>
-                            <td className="px-6 py-4 text-right font-headline text-sm tabular-nums">
-                              {row.countedCash === null ? (
-                                <span className="text-on-surface-variant">—</span>
-                              ) : (
-                                <>
-                                  <span className="text-on-surface">{formatCOP(row.countedCash)}</span>
-                                  <span
-                                    className={`block text-[11px] font-bold ${row.cashDifference ? "text-error" : "text-primary"}`}
-                                  >
-                                    {row.cashDifference
-                                      ? `${row.cashDifference < 0 ? "Faltan" : "Sobran"} ${formatCOP(Math.abs(row.cashDifference))}`
-                                      : "Cuadra"}
-                                  </span>
-                                </>
-                              )}
+                            <td className="px-6 py-4 font-headline text-sm text-on-surface">{formatCOP(row.cashInRoutes)}</td>
+                            <td className="px-6 py-4 font-headline text-sm text-on-surface">
+                              {formatCOP(row.availableToLend)}
                             </td>
                             <td className="px-6 py-4">
                               <span
@@ -1870,7 +1768,7 @@ const TreasuryPage = (): JSX.Element => {
                                     type="button"
                                     disabled={approveLiquidationReviewMutation.isPending}
                                     className="rounded-lg border border-success px-3 py-1 text-xs font-semibold text-success hover:bg-success/10 disabled:opacity-50"
-                                    onClick={() => void approveWithCheck(row)}
+                                    onClick={() => approveLiquidationReviewMutation.mutate(row.managerId)}
                                   >
                                     Aprobar
                                   </button>
@@ -1878,17 +1776,13 @@ const TreasuryPage = (): JSX.Element => {
                                     type="button"
                                     disabled={rejectLiquidationReviewMutation.isPending}
                                     className="rounded-lg border border-danger px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
-                                    onClick={async () => {
-                                      const result = await confirm({
-                                        title: `¿Rechazar el cierre de ${row.managerName}?`,
-                                        description: "El encargado verá el motivo y podrá enviar el cierre de nuevo.",
-                                        confirmLabel: "Rechazar cierre",
-                                        tone: "danger",
-                                        reasonLabel: "Motivo del rechazo",
-                                        reasonRequired: true
+                                    onClick={() => {
+                                      const reason = window.prompt("Motivo del rechazo (obligatorio)");
+                                      if (!reason || reason.trim().length < 3) return;
+                                      rejectLiquidationReviewMutation.mutate({
+                                        managerId: row.managerId,
+                                        reason: reason.trim()
                                       });
-                                      if (!result.confirmed || result.reason.length < 3) return;
-                                      rejectLiquidationReviewMutation.mutate({ managerId: row.managerId, reason: result.reason });
                                     }}
                                   >
                                     Rechazar
